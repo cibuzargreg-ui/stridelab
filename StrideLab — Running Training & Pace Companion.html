@@ -1,0 +1,3212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StrideLab — Running Training & Pace Companion</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      color: #475569;
+    }
+    .tab-inactive:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="footprints" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">StrideLab</h1>
+          <p class="text-[11px] text-slate-500 font-medium hidden sm:block mt-0.5">Training, Pacing & Intervals</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Main navigation">
+        <button data-tab="dashboard" class="nav-tab tab-active px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button data-tab="routes" class="nav-tab tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="map" class="w-4 h-4"></i> Routes
+        </button>
+        <button data-tab="timer" class="nav-tab tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="timer" class="w-4 h-4"></i> Timer
+        </button>
+        <button data-tab="pace" class="nav-tab tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="gauge" class="w-4 h-4"></i> Pace & Zones
+        </button>
+        <button data-tab="plan" class="nav-tab tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="calendar-range" class="w-4 h-4"></i> Race Plan
+        </button>
+        <button data-tab="log" class="nav-tab tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="list-checks" class="w-4 h-4"></i> Run Log
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="openLogModalBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Log Run</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Tab Bar -->
+    <div class="md:hidden border-t border-slate-100 px-2 py-1.5 flex items-center justify-between gap-1 overflow-x-auto bg-white">
+      <button data-tab="dashboard" class="nav-tab tab-active flex-1 min-w-[68px] py-1.5 px-2 rounded-lg text-xs font-medium text-center transition">Dashboard</button>
+      <button data-tab="routes" class="nav-tab tab-inactive flex-1 min-w-[64px] py-1.5 px-2 rounded-lg text-xs font-medium text-center transition">Routes</button>
+      <button data-tab="timer" class="nav-tab tab-inactive flex-1 min-w-[60px] py-1.5 px-2 rounded-lg text-xs font-medium text-center transition">Timer</button>
+      <button data-tab="pace" class="nav-tab tab-inactive flex-1 min-w-[64px] py-1.5 px-2 rounded-lg text-xs font-medium text-center transition">Pace</button>
+      <button data-tab="plan" class="nav-tab tab-inactive flex-1 min-w-[64px] py-1.5 px-2 rounded-lg text-xs font-medium text-center transition">Plan</button>
+      <button data-tab="log" class="nav-tab tab-inactive flex-1 min-w-[60px] py-1.5 px-2 rounded-lg text-xs font-medium text-center transition">Log</button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="tab-view space-y-6">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+            <span>Weekly Progress</span>
+            <i data-lucide="target" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiCompletedMiles" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0.0</span>
+            <span class="text-sm font-medium text-slate-500">/ <span id="kpiTargetMiles">25</span> mi</span>
+          </div>
+          <div class="mt-3 w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div id="kpiProgressBar" class="bg-emerald-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+            <span>Runs Completed</span>
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-sky-600"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiRunsDone" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+            <span class="text-sm font-medium text-slate-500">/ <span id="kpiRunsPlanned">6</span> planned</span>
+          </div>
+          <p id="kpiLongRunBadge" class="mt-2 text-xs text-slate-500 font-medium truncate">Friday Long Run: 7.0 mi</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+            <span>Avg Pace</span>
+            <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiAvgPace" class="text-2xl sm:text-3xl font-extrabold text-slate-900">—</span>
+            <span class="text-sm font-medium text-slate-500">min/mi</span>
+          </div>
+          <p class="mt-2 text-xs text-slate-500 font-medium">Logged runs this week</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+            <span>Weekly Goal</span>
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+          </div>
+          <div class="mt-2 flex items-center gap-2">
+            <input id="weeklyGoalInput" type="number" min="5" max="100" step="1" value="25"
+              class="w-20 px-2.5 py-1 text-lg font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <span class="text-sm font-medium text-slate-500">mi / wk</span>
+          </div>
+          <p class="mt-1.5 text-xs text-slate-500">Adjusts progress bar & scale</p>
+        </div>
+      </div>
+
+      <!-- Main Grid: Weekly Schedule + Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Structured Week Schedule -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">This Week's Training Schedule</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Structured around a 25 mi base &amp; Friday long run. Click a day to log or edit.</p>
+            </div>
+            <button id="resetWeekBtn" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">
+              Reset Checks
+            </button>
+          </div>
+          <div id="weeklyScheduleList" class="divide-y divide-slate-100 flex-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Planned vs Completed Chart -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Planned vs. Completed</h2>
+                <p class="text-xs text-slate-500">Daily mileage breakdown (Mon–Sun)</p>
+              </div>
+            </div>
+            <div class="relative h-64">
+              <canvas id="weeklyChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Workout Mix</h2>
+                <p class="text-xs text-slate-500">Share of planned weekly mileage by zone</p>
+              </div>
+            </div>
+            <div class="relative h-52">
+              <canvas id="mixChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB: ROUTES & LIVE MAP TRACKER ==================== -->
+    <section id="view-routes" class="tab-view hidden space-y-6">
+      <!-- Smart Route Suggester Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">Suggest a Route from My Location</h2>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Road-Snapped</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Pick your starting point and target mileage to generate 3 runnable route options right from where you are.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="suggestUseGpsBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5 text-emerald-600"></i> Use My GPS
+            </button>
+            <button id="suggestPinStartBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600"></i> <span id="suggestPinStartLabel">Pin Start on Map</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="min-w-[130px]">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Target Mileage</label>
+            <div class="flex items-center gap-1.5">
+              <input id="suggestMilesInput" type="number" min="0.5" max="30" step="0.5" value="5"
+                class="w-20 px-3 py-2 text-sm font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <span class="text-xs font-semibold text-slate-500">mi</span>
+            </div>
+          </div>
+
+          <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Quick Distances</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-suggest-mi="3" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">3 mi</button>
+              <button data-suggest-mi="4" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">4 mi</button>
+              <button data-suggest-mi="5" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800 transition">5 mi</button>
+              <button data-suggest-mi="6" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">6 mi</button>
+              <button data-suggest-mi="8" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">8 mi</button>
+              <button data-suggest-mi="10" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">10 mi</button>
+              <button data-suggest-mi="13.1" class="suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">Half</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Route Shape</label>
+            <select id="suggestShapeSelect" class="px-3 py-2 text-sm font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="loop" selected>Scenic Loop</option>
+              <option value="outback">Out &amp; Back</option>
+            </select>
+          </div>
+
+          <button id="generateSuggestionsBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5 shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span id="generateSuggestionsLabel">Suggest Routes</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1 border-t border-slate-100">
+          <span id="suggestStartSummary">Start: Prior Lake, MN (44.7247, -93.4417) — tap "Use My GPS" or "Pin Start on Map" to change.</span>
+          <span id="suggestStatusNote" class="font-medium text-indigo-600"></span>
+        </div>
+
+        <!-- Suggested Route Cards Container -->
+        <div id="suggestedRoutesGrid" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Live Map & Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <!-- Map Header & Live Telemetry -->
+          <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Live Route Map &amp; GPS Tracker</h2>
+              <p id="mapStatusText" class="text-xs text-slate-500 mt-0.5">Track via GPS while running, or draw waypoints to save and compare routes.</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="mapLocateBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Locate
+              </button>
+              <button id="mapLayerToggleBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i> <span id="mapLayerLabel">Satellite</span>
+              </button>
+              <button id="loadDemoRouteBtn" class="text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-1.5 rounded-lg transition">
+                Try Demo Route
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Stats Strip -->
+          <div class="bg-slate-900 text-white px-5 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center sm:text-left">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Distance</p>
+              <p id="trackDistance" class="text-lg font-extrabold text-emerald-400 tabular-nums">0.00 mi</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Elapsed</p>
+              <p id="trackElapsed" class="text-lg font-extrabold text-white tabular-nums">00:00</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Current Pace</p>
+              <p id="trackPace" class="text-lg font-extrabold text-sky-400 tabular-nums">— /mi</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">vs. Route PR</p>
+              <p id="trackVsPr" class="text-lg font-extrabold text-slate-300 tabular-nums">—</p>
+            </div>
+          </div>
+
+          <!-- Leaflet Map Container (explicit pixel height) -->
+          <div id="routeMap" style="height: 410px; width: 100%; z-index: 1;"></div>
+
+          <!-- Action Bar -->
+          <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="startGpsRunBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="navigation" class="w-4 h-4"></i>
+                <span id="startGpsLabel">Start GPS Run</span>
+              </button>
+              <button id="finishTrackedRunBtn" class="hidden bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition flex items-center gap-1.5">
+                <i data-lucide="flag" class="w-4 h-4"></i> Finish &amp; Save
+              </button>
+              <button id="toggleDrawRouteBtn" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                <i data-lucide="pencil-line" class="w-4 h-4"></i>
+                <span id="drawRouteLabel">Draw Route</span>
+              </button>
+              <button id="simulateRunBtn" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                <i data-lucide="play-circle" class="w-4 h-4"></i>
+                <span id="simulateRunLabel">Simulate Run</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="undoWaypointBtn" class="hidden text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-2.5 py-1.5 rounded-lg transition">Undo</button>
+              <button id="clearMapTrackBtn" class="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2.5 py-1.5 rounded-lg transition">Clear</button>
+              <button id="saveDrawnRouteBtn" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">Save Route</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved & Frequent Routes Sidebar -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Saved &amp; Frequent Routes</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Sorted by frequency. Click to inspect PRs.</p>
+            </div>
+            <span id="savedRoutesCount" class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">0</span>
+          </div>
+          <div id="savedRoutesList" class="divide-y divide-slate-100 flex-1 max-h-[480px] overflow-y-auto">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Route Performance Comparison Panel -->
+      <div id="routeComparisonPanel" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="compRouteTitle" class="text-base sm:text-lg font-bold text-slate-900">Route Performance vs. Prior Runs</h2>
+              <span id="compFrequentBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Frequent Route</span>
+            </div>
+            <p id="compRouteMeta" class="text-xs text-slate-500 mt-0.5">Select a saved route above or track a run to compare your pace and finish times over time.</p>
+          </div>
+          <div id="compActionBtns" class="hidden flex items-center gap-2">
+            <button id="compLogAttemptBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Log Run on Route
+            </button>
+            <button id="compDeleteRouteBtn" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-xl transition">
+              Delete Route
+            </button>
+          </div>
+        </div>
+
+        <div id="compEmptyState" class="py-8 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+          <p class="text-sm font-semibold text-slate-600">No route selected yet</p>
+          <p class="text-xs text-slate-400 mt-1">Draw a route, record a GPS run, or click "Try Demo Route" to see head-to-head performance comparisons.</p>
+        </div>
+
+        <div id="compActiveContent" class="hidden space-y-5">
+          <!-- Comparison KPIs -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Route PR (Best)</p>
+              <p id="compPrTime" class="text-xl font-extrabold text-slate-900 mt-0.5">—</p>
+              <p id="compPrPace" class="text-xs font-medium text-emerald-700 mt-0.5">—</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Latest Attempt</p>
+              <p id="compLatestTime" class="text-xl font-extrabold text-slate-900 mt-0.5">—</p>
+              <p id="compLatestDelta" class="text-xs font-semibold mt-0.5">—</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Average Pace</p>
+              <p id="compAvgPace" class="text-xl font-extrabold text-slate-900 mt-0.5">—</p>
+              <p id="compRunCount" class="text-xs font-medium text-slate-500 mt-0.5">0 attempts</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Latest vs. Prior</p>
+              <p id="compPrevDelta" class="text-xl font-extrabold text-slate-900 mt-0.5">—</p>
+              <p class="text-xs font-medium text-slate-500 mt-0.5">Change from last run</p>
+            </div>
+          </div>
+
+          <!-- Chart + Attempts Table -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 bg-slate-50/60 border border-slate-200 rounded-xl p-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Pace Trend (Lower is Faster)</h3>
+              <div class="relative h-52">
+                <canvas id="routeHistoryChart"></canvas>
+              </div>
+            </div>
+            <div class="lg:col-span-7 border border-slate-200 rounded-xl overflow-hidden">
+              <div class="max-h-60 overflow-y-auto">
+                <table class="w-full text-sm text-left">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0">
+                    <tr>
+                      <th class="px-3.5 py-2.5 font-semibold">Date</th>
+                      <th class="px-3.5 py-2.5 font-semibold">Time</th>
+                      <th class="px-3.5 py-2.5 font-semibold">Pace</th>
+                      <th class="px-3.5 py-2.5 font-semibold">vs. PR</th>
+                      <th class="px-3.5 py-2.5 font-semibold text-right">Type</th>
+                    </tr>
+                  </thead>
+                  <tbody id="compAttemptsBody" class="divide-y divide-slate-100">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: INTERVAL & RUN TIMER ==================== -->
+    <section id="view-timer" class="tab-view hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Timer Display Card -->
+        <div class="lg:col-span-7 bg-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-lg flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex bg-slate-800 p-1 rounded-xl">
+              <button id="modeStopwatchBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition">Stopwatch</button>
+              <button id="modeIntervalBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Interval Coach</button>
+            </div>
+            <button id="muteToggleBtn" class="flex items-center gap-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition">
+              <i data-lucide="volume-2" class="w-4 h-4"></i>
+              <span id="muteLabel">Audio On</span>
+            </button>
+          </div>
+
+          <div class="my-8 text-center">
+            <div id="timerPhaseBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 mb-3">
+              Ready to Run
+            </div>
+            <div id="timerDisplay" class="text-6xl sm:text-7xl font-extrabold tracking-tight tabular-nums">
+              00:00.0
+            </div>
+            <p id="timerSubtext" class="text-sm text-slate-400 mt-2">Press Start to begin tracking</p>
+          </div>
+
+          <!-- Progress bar for Interval mode -->
+          <div id="intervalProgressWrap" class="hidden mb-6">
+            <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+              <span id="intervalStepLabel">Step 1 of 1</span>
+              <span id="intervalTotalRemaining">Total left: 00:00</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+              <div id="intervalProgressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button id="timerStartPauseBtn" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-7 py-3 rounded-xl transition flex items-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>Start</span>
+            </button>
+            <button id="timerLapBtn" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-5 py-3 rounded-xl transition flex items-center gap-2">
+              <i data-lucide="flag" class="w-4 h-4"></i>
+              <span>Lap</span>
+            </button>
+            <button id="timerResetBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold px-5 py-3 rounded-xl transition flex items-center gap-2">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Reset</span>
+            </button>
+            <button id="timerSaveBtn" class="bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 font-semibold px-5 py-3 rounded-xl transition flex items-center gap-2">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Log Session</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Panel: Interval Builder or Laps -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col gap-5">
+          <div id="intervalConfigPanel" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">Interval Workout Setup</h2>
+            </div>
+
+            <!-- Presets -->
+            <div class="flex flex-wrap gap-2">
+              <button data-preset="speed" class="preset-btn text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition">8 × 1:00 / 1:00</button>
+              <button data-preset="800s" class="preset-btn text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition">6 × 3:30 / 2:00</button>
+              <button data-preset="tempo" class="preset-btn text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition">20m Tempo Cruise</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Warmup (min)</label>
+                <input id="intWarmup" type="number" min="0" max="60" value="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Repeats</label>
+                <input id="intRepeats" type="number" min="1" max="30" value="6" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Work (sec)</label>
+                <input id="intWork" type="number" min="10" max="3600" value="180" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Recovery (sec)</label>
+                <input id="intRest" type="number" min="0" max="1800" value="90" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Cooldown (min)</label>
+                <input id="intCooldown" type="number" min="0" max="60" value="5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <button id="applyIntervalBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold py-2.5 rounded-xl transition">
+              Load Interval Sequence
+            </button>
+          </div>
+
+          <div id="lapsPanel" class="flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-bold text-slate-900">Lap Splits</h2>
+              <span id="lapCountBadge" class="text-xs font-semibold text-slate-500">0 laps</span>
+            </div>
+            <div id="lapsList" class="flex-1 max-h-72 overflow-y-auto divide-y divide-slate-100 text-sm">
+              <p class="text-slate-400 text-xs py-8 text-center">Hit Lap while the stopwatch is running to record splits.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PACE & ZONES ==================== -->
+    <section id="view-pace" class="tab-view hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Pace Calculator -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Race Pace &amp; Split Calculator</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Enter a race distance and goal time to compute splits and training zones.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Race Distance</label>
+            <div class="grid grid-cols-4 gap-2 mb-2">
+              <button data-dist="3.10686" class="dist-preset-btn px-2 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">5K</button>
+              <button data-dist="6.21371" class="dist-preset-btn px-2 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">10K</button>
+              <button data-dist="10" class="dist-preset-btn px-2 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition">10 Mi</button>
+              <button data-dist="13.1094" class="dist-preset-btn px-2 py-1.5 text-xs font-semibold rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800 transition">Half</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="calcDistance" type="number" min="0.5" max="100" step="0.01" value="13.11"
+                class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <span class="text-xs font-semibold text-slate-500 shrink-0">miles</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Target Finish Time (H : M : S)</label>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <input id="calcHours" type="number" min="0" max="24" value="1" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <span class="block text-[10px] text-center text-slate-400 mt-1">Hours</span>
+              </div>
+              <div>
+                <input id="calcMins" type="number" min="0" max="59" value="45" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <span class="block text-[10px] text-center text-slate-400 mt-1">Minutes</span>
+              </div>
+              <div>
+                <input id="calcSecs" type="number" min="0" max="59" value="0" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <span class="block text-[10px] text-center text-slate-400 mt-1">Seconds</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Output Summary Box -->
+          <div class="bg-slate-900 text-white rounded-xl p-4 grid grid-cols-2 gap-4">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pace / Mile</p>
+              <p id="outPaceMi" class="text-2xl font-extrabold text-emerald-400 mt-0.5">8:01</p>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pace / Km</p>
+              <p id="outPaceKm" class="text-2xl font-extrabold text-sky-400 mt-0.5">4:59</p>
+            </div>
+          </div>
+
+          <!-- Equivalent Race Predictions (Riegel) -->
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Equivalent Race Predictions (Riegel)</h3>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                <p class="text-[11px] font-semibold text-slate-500">5K</p>
+                <p id="pred5k" class="text-sm font-bold text-slate-900 mt-0.5">—</p>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                <p class="text-[11px] font-semibold text-slate-500">10K</p>
+                <p id="pred10k" class="text-sm font-bold text-slate-900 mt-0.5">—</p>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                <p class="text-[11px] font-semibold text-slate-500">Half</p>
+                <p id="predHalf" class="text-sm font-bold text-slate-900 mt-0.5">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Training Zones & Splits -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- Training Pace Zones -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="text-base font-bold text-slate-900 mb-1">Recommended Training Pace Zones</h2>
+            <p class="text-xs text-slate-500 mb-4">Derived from your goal performance for structured weekly sessions.</p>
+            <div id="trainingZonesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Mile Splits Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-bold text-slate-900">Even-Split Pace Band</h2>
+              <span class="text-xs text-slate-500 font-medium">Cumulative elapsed time</span>
+            </div>
+            <div class="max-h-60 overflow-y-auto border border-slate-100 rounded-xl">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0">
+                  <tr>
+                    <th class="px-4 py-2.5 font-semibold">Marker</th>
+                    <th class="px-4 py-2.5 font-semibold">Split Pace</th>
+                    <th class="px-4 py-2.5 font-semibold text-right">Elapsed Time</th>
+                  </tr>
+                </thead>
+                <tbody id="splitsTableBody" class="divide-y divide-slate-100">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: RACE PLAN BUILDER ==================== -->
+    <section id="view-plan" class="tab-view hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 min-w-[260px]">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Target Race</label>
+              <select id="planRaceSelect" class="w-full px-3 py-2 text-sm font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="half" selected>Half Marathon (13.1 mi)</option>
+                <option value="10k">10K (6.2 mi)</option>
+                <option value="5k">5K (3.1 mi)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Plan Length</label>
+              <select id="planWeeksSelect" class="w-full px-3 py-2 text-sm font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="6">6 Weeks</option>
+                <option value="8" selected>8 Weeks</option>
+                <option value="12">12 Weeks</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Starting Base (mi/wk)</label>
+              <input id="planBaseInput" type="number" min="10" max="60" value="25" class="w-full px-3 py-2 text-sm font-medium border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Long Run Day</label>
+              <select id="planLongDaySelect" class="w-full px-3 py-2 text-sm font-medium border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="0">Monday</option>
+                <option value="1">Tuesday</option>
+                <option value="2">Wednesday</option>
+                <option value="3">Thursday</option>
+                <option value="4" selected>Friday</option>
+                <option value="5">Saturday</option>
+                <option value="6">Sunday</option>
+              </select>
+            </div>
+          </div>
+          <button id="generatePlanBtn" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition shrink-0">
+            Update Plan
+          </button>
+        </div>
+      </div>
+
+      <!-- Progression Chart & Week Selector -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+          <h2 class="text-base font-bold text-slate-900 mb-1">Mileage Progression</h2>
+          <p class="text-xs text-slate-500 mb-4">Includes cutback recovery weeks and race-week taper.</p>
+          <div class="relative h-64">
+            <canvas id="planChart"></canvas>
+          </div>
+          <div id="planWeekPills" class="mt-4 flex flex-wrap gap-1.5">
+            <!-- Week buttons -->
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="selectedPlanWeekTitle" class="text-base font-bold text-slate-900">Week 1 — Base Build</h2>
+              <p id="selectedPlanWeekMeta" class="text-xs text-slate-500 mt-0.5">25.0 total miles • Long run on Friday</p>
+            </div>
+            <button id="applyPlanWeekBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              Load into Dashboard
+            </button>
+          </div>
+          <div id="selectedPlanWeekDays" class="divide-y divide-slate-100">
+            <!-- Daily rows -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: RUN LOG ==================== -->
+    <section id="view-log" class="tab-view hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-bold text-slate-900 mr-2">Run History</h2>
+            <select id="logFilterType" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="all">All Types</option>
+              <option value="Easy">Easy</option>
+              <option value="Tempo">Tempo</option>
+              <option value="Intervals">Intervals</option>
+              <option value="Long Run">Long Run</option>
+              <option value="Recovery">Recovery</option>
+              <option value="Race">Race</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="exportCsvBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+            </button>
+            <label class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import JSON
+              <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="exportJsonBtn" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition">
+              Backup JSON
+            </button>
+          </div>
+        </div>
+
+        <div id="logSummaryBar" class="grid grid-cols-3 gap-3 mb-4">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Total Runs</p>
+            <p id="logTotalRuns" class="text-lg font-extrabold text-slate-900">0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Total Miles</p>
+            <p id="logTotalMiles" class="text-lg font-extrabold text-slate-900">0.0 mi</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-[11px] font-semibold uppercase text-slate-500">Average Pace</p>
+            <p id="logAvgPace" class="text-lg font-extrabold text-slate-900">—</p>
+          </div>
+        </div>
+
+        <div id="runLogList" class="divide-y divide-slate-100">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== LOG RUN MODAL ==================== -->
+  <div id="logModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="logModalTitle" class="text-base font-bold text-slate-900">Log a Run</h3>
+        <button id="closeLogModalBtn" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="logRunForm" class="p-5 space-y-4">
+        <input type="hidden" id="logDayIndex" value="" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+            <input id="logDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Workout Type</label>
+            <select id="logType" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Easy">Easy</option>
+              <option value="Tempo">Tempo</option>
+              <option value="Intervals">Intervals</option>
+              <option value="Long Run">Long Run</option>
+              <option value="Recovery">Recovery</option>
+              <option value="Race">Race</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Distance (miles)</label>
+            <input id="logDistance" type="number" min="0.1" max="100" step="0.01" required placeholder="4.5" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Duration (minutes)</label>
+            <input id="logDuration" type="number" min="1" max="1000" step="0.1" required placeholder="36" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Effort (RPE 1–10)</label>
+          <div class="flex items-center gap-3">
+            <input id="logRpe" type="range" min="1" max="10" value="5" class="flex-1 accent-emerald-600" />
+            <span id="logRpeVal" class="text-sm font-bold text-slate-800 w-6 text-center">5</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Route (optional)</label>
+          <select id="logRouteId" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="">No specific route</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+          <textarea id="logNotes" rows="2" placeholder="Route, weather, splits, how legs felt..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelLogModalBtn" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition">Save Run</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SAVE ROUTE / TRACKED RUN MODAL ==================== -->
+  <div id="saveRouteModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="saveRouteModalTitle" class="text-base font-bold text-slate-900">Save Route</h3>
+        <button id="closeSaveRouteModalBtn" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="saveRouteForm" class="p-5 space-y-4">
+        <div id="matchedRouteBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800">
+          <span class="font-bold">Matched existing route!</span> We recognized this path and can link your attempt directly for PR tracking.
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Link to Existing Route or Create New</label>
+          <select id="saveRouteTargetSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="__new__">+ Create New Named Route</option>
+          </select>
+        </div>
+        <div id="newRouteNameWrap">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Route Name</label>
+          <input id="newRouteNameInput" type="text" placeholder="e.g. Prior Lake Park Loop" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Distance (miles)</label>
+            <input id="saveRouteDist" type="number" step="0.01" min="0.1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div id="saveRouteDurWrap">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Duration (minutes)</label>
+            <input id="saveRouteDur" type="number" step="0.1" min="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div id="saveRouteTypeWrap" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Workout Type</label>
+            <select id="saveRouteType" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Easy">Easy</option>
+              <option value="Tempo">Tempo</option>
+              <option value="Intervals">Intervals</option>
+              <option value="Long Run">Long Run</option>
+              <option value="Recovery">Recovery</option>
+              <option value="Race">Race</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Effort (RPE 1–10)</label>
+            <input id="saveRouteRpe" type="number" min="1" max="10" value="6" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelSaveRouteModalBtn" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">Saved</span>
+  </div>
+
+  <script>
+    // ==================== STATE & STORAGE ====================
+    const STORAGE_KEY = 'stridelab_state_v1';
+    const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const FULL_DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+    const TYPE_COLORS = {
+      'Easy': { bg: 'bg-sky-100', text: 'text-sky-800', hex: '#0284c7' },
+      'Tempo': { bg: 'bg-amber-100', text: 'text-amber-800', hex: '#d97706' },
+      'Intervals': { bg: 'bg-rose-100', text: 'text-rose-800', hex: '#e11d48' },
+      'Long Run': { bg: 'bg-emerald-100', text: 'text-emerald-800', hex: '#059669' },
+      'Recovery': { bg: 'bg-indigo-100', text: 'text-indigo-800', hex: '#4f46e5' },
+      'Race': { bg: 'bg-purple-100', text: 'text-purple-800', hex: '#7c3aed' },
+      'Rest': { bg: 'bg-slate-100', text: 'text-slate-600', hex: '#94a3b8' }
+    };
+
+    function getDefaultSchedule() {
+      return [
+        { day: 'Mon', type: 'Easy', plannedMiles: 4.0, title: 'Easy Aerobic Base', desc: 'Conversational pace, relaxed cadence', completed: false, actualMiles: 0, durationMin: 0 },
+        { day: 'Tue', type: 'Intervals', plannedMiles: 4.5, title: 'Track / Speed Intervals', desc: '1 mi warmup, 6 × 400m @ 5K effort, 1 mi cooldown', completed: false, actualMiles: 0, durationMin: 0 },
+        { day: 'Wed', type: 'Recovery', plannedMiles: 3.0, title: 'Easy Recovery Shakeout', desc: 'Very light effort to keep legs fresh', completed: false, actualMiles: 0, durationMin: 0 },
+        { day: 'Thu', type: 'Tempo', plannedMiles: 4.5, title: 'Threshold Tempo Run', desc: '1 mi easy, 2.5 mi comfortably hard, 1 mi cooldown', completed: false, actualMiles: 0, durationMin: 0 },
+        { day: 'Fri', type: 'Long Run', plannedMiles: 6.0, title: 'Friday Long Run', desc: 'Steady aerobic endurance; finish strong last mile', completed: false, actualMiles: 0, durationMin: 0 },
+        { day: 'Sat', type: 'Easy', plannedMiles: 3.0, title: 'Easy Miles + Strides', desc: '3 mi easy with 4 × 20s relaxed strides', completed: false, actualMiles: 0, durationMin: 0 },
+        { day: 'Sun', type: 'Rest', plannedMiles: 0, title: 'Rest & Mobility', desc: 'Full recovery or light cross-training', completed: false, actualMiles: 0, durationMin: 0 }
+      ];
+    }
+
+    let state = {
+      weeklyGoal: 25,
+      schedule: getDefaultSchedule(),
+      runs: [],
+      routes: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.schedule) && parsed.schedule.length === 7) {
+            state = {
+              weeklyGoal: Number(parsed.weeklyGoal) || 25,
+              schedule: parsed.schedule,
+              runs: Array.isArray(parsed.runs) ? parsed.runs : [],
+              routes: Array.isArray(parsed.routes) ? parsed.routes : []
+            };
+          }
+        }
+      } catch (e) {
+        // Storage blocked or unavailable; use in-memory default
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors in sandboxed iframe
+      }
+    }
+
+    // ==================== UTILITIES ====================
+    function formatPace(minutesPerMile) {
+      if (!minutesPerMile || !isFinite(minutesPerMile) || minutesPerMile <= 0) return '—';
+      const mins = Math.floor(minutesPerMile);
+      let secs = Math.round((minutesPerMile - mins) * 60);
+      if (secs === 60) return `${mins + 1}:00`;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function formatHMS(totalSeconds) {
+      if (!isFinite(totalSeconds) || totalSeconds < 0) return '0:00';
+      const s = Math.round(totalSeconds);
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = s % 60;
+      if (hrs > 0) {
+        return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      }
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = message;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2600);
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const pad = n => n.toString().padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    // ==================== NAVIGATION ====================
+    let activeTab = 'dashboard';
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.tab-view').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.remove('tab-inactive');
+          btn.classList.add('tab-active');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('tab-inactive');
+        }
+      });
+
+      if (tabName === 'dashboard') {
+        renderDashboard();
+      } else if (tabName === 'routes') {
+        initRouteMapIfNeeded();
+        renderRoutesTab();
+        setTimeout(() => { if (routeMap) routeMap.invalidateSize(); }, 120);
+      } else if (tabName === 'pace') {
+        updatePaceCalculator();
+      } else if (tabName === 'plan') {
+        renderPlanView();
+      } else if (tabName === 'log') {
+        renderRunLog();
+      }
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // ==================== CHARTS ====================
+    let weeklyChartInstance = null;
+    let mixChartInstance = null;
+    let planChartInstance = null;
+
+    function renderDashboardCharts() {
+      const plannedData = state.schedule.map(d => d.plannedMiles);
+      const completedData = state.schedule.map(d => d.completed ? (d.actualMiles || d.plannedMiles) : 0);
+
+      const ctx1 = document.getElementById('weeklyChart').getContext('2d');
+      if (weeklyChartInstance) weeklyChartInstance.destroy();
+      weeklyChartInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: DAY_NAMES,
+          datasets: [
+            {
+              label: 'Planned (mi)',
+              data: plannedData,
+              backgroundColor: 'rgba(148, 163, 184, 0.35)',
+              borderColor: '#94a3b8',
+              borderWidth: 1,
+              borderRadius: 6
+            },
+            {
+              label: 'Completed (mi)',
+              data: completedData,
+              backgroundColor: '#059669',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Miles', font: { size: 11 } }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Workout mix chart
+      const totalsByType = {};
+      state.schedule.forEach(d => {
+        if (d.plannedMiles > 0) {
+          totalsByType[d.type] = (totalsByType[d.type] || 0) + d.plannedMiles;
+        }
+      });
+      const labels = Object.keys(totalsByType);
+      const values = labels.map(k => Number(totalsByType[k].toFixed(1)));
+      const colors = labels.map(k => (TYPE_COLORS[k] ? TYPE_COLORS[k].hex : '#64748b'));
+
+      const ctx2 = document.getElementById('mixChart').getContext('2d');
+      if (mixChartInstance) mixChartInstance.destroy();
+      mixChartInstance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    // ==================== DASHBOARD RENDERING ====================
+    function renderDashboard() {
+      document.getElementById('weeklyGoalInput').value = state.weeklyGoal;
+      document.getElementById('kpiTargetMiles').textContent = state.weeklyGoal;
+
+      const completedMiles = state.schedule.reduce((sum, d) => sum + (d.completed ? (d.actualMiles || d.plannedMiles) : 0), 0);
+      const plannedRuns = state.schedule.filter(d => d.plannedMiles > 0).length;
+      const doneRuns = state.schedule.filter(d => d.completed && (d.actualMiles > 0 || d.plannedMiles > 0)).length;
+
+      document.getElementById('kpiCompletedMiles').textContent = completedMiles.toFixed(1);
+      const pct = state.weeklyGoal > 0 ? Math.min(100, (completedMiles / state.weeklyGoal) * 100) : 0;
+      document.getElementById('kpiProgressBar').style.width = `${pct}%`;
+      document.getElementById('kpiRunsDone').textContent = doneRuns;
+      document.getElementById('kpiRunsPlanned').textContent = plannedRuns;
+
+      const longDay = state.schedule.find(d => d.type === 'Long Run');
+      document.getElementById('kpiLongRunBadge').textContent = longDay
+        ? `${FULL_DAY_NAMES[DAY_NAMES.indexOf(longDay.day)] || longDay.day} Long Run: ${longDay.plannedMiles.toFixed(1)} mi`
+        : 'No long run scheduled';
+
+      // Avg pace from logged runs
+      let totalDist = 0;
+      let totalDur = 0;
+      state.runs.forEach(r => {
+        if (r.distance > 0 && r.duration > 0) {
+          totalDist += r.distance;
+          totalDur += r.duration;
+        }
+      });
+      document.getElementById('kpiAvgPace').textContent = totalDist > 0 ? formatPace(totalDur / totalDist) : '—';
+
+      // Render weekly list
+      const listEl = document.getElementById('weeklyScheduleList');
+      listEl.innerHTML = '';
+      state.schedule.forEach((item, idx) => {
+        const badgeStyle = TYPE_COLORS[item.type] || TYPE_COLORS['Easy'];
+        const isRest = item.type === 'Rest' || item.plannedMiles === 0;
+        const row = document.createElement('div');
+        row.className = `px-5 py-3.5 flex items-center justify-between gap-3 transition ${item.completed ? 'bg-emerald-50/50' : 'hover:bg-slate-50'}`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0">
+            <button data-toggle-day="${idx}" title="Toggle completed"
+              class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition ${item.completed ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 hover:border-emerald-500 text-transparent'}">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </button>
+            <div class="w-10 text-xs font-bold uppercase tracking-wider text-slate-400 shrink-0">${item.day}</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold ${item.completed ? 'line-through text-slate-500' : 'text-slate-900'} truncate">${item.title}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeStyle.bg} ${badgeStyle.text}">${item.type}</span>
+              </div>
+              <p class="text-xs text-slate-500 truncate mt-0.5">${item.desc}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="text-right">
+              <p class="text-sm font-bold text-slate-900">${isRest ? 'Off' : (item.completed && item.actualMiles ? item.actualMiles.toFixed(1) : item.plannedMiles.toFixed(1)) + ' mi'}</p>
+              ${item.completed && item.durationMin > 0 && item.actualMiles > 0 ? `<p class="text-[11px] text-emerald-700 font-medium">${formatPace(item.durationMin / item.actualMiles)}/mi</p>` : ''}
+            </div>
+            ${!isRest ? `<button data-log-day="${idx}" class="text-xs font-semibold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-2.5 py-1.5 rounded-lg transition">Log</button>` : ''}
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      // Attach listeners
+      listEl.querySelectorAll('[data-toggle-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.toggleDay);
+          const d = state.schedule[idx];
+          d.completed = !d.completed;
+          if (d.completed && d.actualMiles === 0) {
+            d.actualMiles = d.plannedMiles;
+          }
+          saveState();
+          renderDashboard();
+        });
+      });
+
+      listEl.querySelectorAll('[data-log-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.logDay);
+          const d = state.schedule[idx];
+          openLogModal({
+            dayIndex: idx,
+            type: d.type === 'Rest' ? 'Easy' : d.type,
+            distance: d.actualMiles || d.plannedMiles || 4,
+            notes: d.title
+          });
+        });
+      });
+
+      renderDashboardCharts();
+    }
+
+    document.getElementById('weeklyGoalInput').addEventListener('change', (e) => {
+      const val = Math.max(5, Math.min(100, Number(e.target.value) || 25));
+      state.weeklyGoal = val;
+      saveState();
+      renderDashboard();
+      showToast(`Weekly goal updated to ${val} miles`);
+    });
+
+    document.getElementById('resetWeekBtn').addEventListener('click', () => {
+      state.schedule.forEach(d => {
+        d.completed = false;
+        d.actualMiles = 0;
+        d.durationMin = 0;
+      });
+      saveState();
+      renderDashboard();
+      showToast('Weekly checkmarks reset');
+    });
+
+    // ==================== TIMER & INTERVAL COACH ====================
+    let timerMode = 'stopwatch'; // 'stopwatch' | 'interval'
+    let timerRunning = false;
+    let timerIntervalId = null;
+    let elapsedMs = 0;
+    let lastTick = 0;
+    let laps = [];
+    let audioMuted = false;
+    let audioCtx = null;
+
+    // Interval sequence state
+    let intervalSteps = [];
+    let currentStepIdx = 0;
+    let stepRemainingMs = 0;
+
+    function playBeep(freq = 880, duration = 0.14) {
+      if (audioMuted) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Ignore audio errors
+      }
+    }
+
+    function buildIntervalSequence() {
+      const warmup = Math.max(0, Number(document.getElementById('intWarmup').value) || 0) * 60;
+      const repeats = Math.max(1, Number(document.getElementById('intRepeats').value) || 1);
+      const work = Math.max(10, Number(document.getElementById('intWork').value) || 60);
+      const rest = Math.max(0, Number(document.getElementById('intRest').value) || 0);
+      const cooldown = Math.max(0, Number(document.getElementById('intCooldown').value) || 0) * 60;
+
+      const steps = [];
+      if (warmup > 0) steps.push({ label: 'Warmup', durationSec: warmup, color: 'bg-sky-500/20 text-sky-300' });
+      for (let i = 1; i <= repeats; i++) {
+        steps.push({ label: `Work ${i}/${repeats}`, durationSec: work, color: 'bg-rose-500/20 text-rose-300' });
+        if (rest > 0 && i < repeats) {
+          steps.push({ label: `Recovery ${i}/${repeats}`, durationSec: rest, color: 'bg-emerald-500/20 text-emerald-300' });
+        }
+      }
+      if (cooldown > 0) steps.push({ label: 'Cooldown', durationSec: cooldown, color: 'bg-indigo-500/20 text-indigo-300' });
+      return steps;
+    }
+
+    function formatTimerMs(ms) {
+      const clamped = Math.max(0, ms);
+      const totalSec = Math.floor(clamped / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      const tenths = Math.floor((clamped % 1000) / 100);
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
+    }
+
+    function updateTimerUI() {
+      const display = document.getElementById('timerDisplay');
+      const badge = document.getElementById('timerPhaseBadge');
+      const subtext = document.getElementById('timerSubtext');
+
+      if (timerMode === 'stopwatch') {
+        display.textContent = formatTimerMs(elapsedMs);
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 mb-3';
+        badge.textContent = timerRunning ? 'Running' : (elapsedMs > 0 ? 'Paused' : 'Ready to Run');
+        subtext.textContent = elapsedMs > 0 ? `Laps recorded: ${laps.length}` : 'Press Start to begin tracking';
+      } else {
+        if (intervalSteps.length === 0) intervalSteps = buildIntervalSequence();
+        const step = intervalSteps[currentStepIdx];
+        if (step) {
+          display.textContent = formatTimerMs(stepRemainingMs);
+          badge.className = `inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${step.color} mb-3`;
+          badge.textContent = step.label;
+
+          const totalRemainingSec = Math.ceil(stepRemainingMs / 1000) +
+            intervalSteps.slice(currentStepIdx + 1).reduce((s, st) => s + st.durationSec, 0);
+          const totalSeqSec = intervalSteps.reduce((s, st) => s + st.durationSec, 0);
+          const pct = totalSeqSec > 0 ? Math.min(100, ((totalSeqSec - totalRemainingSec) / totalSeqSec) * 100) : 0;
+
+          document.getElementById('intervalStepLabel').textContent = `Segment ${currentStepIdx + 1} of ${intervalSteps.length}`;
+          document.getElementById('intervalTotalRemaining').textContent = `Total left: ${formatHMS(totalRemainingSec)}`;
+          document.getElementById('intervalProgressBar').style.width = `${pct}%`;
+
+          const nextStep = intervalSteps[currentStepIdx + 1];
+          subtext.textContent = nextStep ? `Next up: ${nextStep.label} (${formatHMS(nextStep.durationSec)})` : 'Final segment!';
+        } else {
+          display.textContent = '00:00.0';
+          badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 mb-3';
+          badge.textContent = 'Workout Complete';
+          subtext.textContent = 'Great session! Click Log Session to save.';
+          document.getElementById('intervalProgressBar').style.width = '100%';
+        }
+      }
+    }
+
+    function stopTimerLoop() {
+      if (timerIntervalId) {
+        clearInterval(timerIntervalId);
+        timerIntervalId = null;
+      }
+      timerRunning = false;
+      const btn = document.getElementById('timerStartPauseBtn');
+      btn.innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Start</span>';
+      lucide.createIcons();
+    }
+
+    function resetTimer() {
+      stopTimerLoop();
+      elapsedMs = 0;
+      laps = [];
+      renderLaps();
+      if (timerMode === 'interval') {
+        intervalSteps = buildIntervalSequence();
+        currentStepIdx = 0;
+        stepRemainingMs = intervalSteps.length > 0 ? intervalSteps[0].durationSec * 1000 : 0;
+      }
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        stopTimerLoop();
+        updateTimerUI();
+        return;
+      }
+      if (timerMode === 'interval' && currentStepIdx >= intervalSteps.length) {
+        resetTimer();
+      }
+      playBeep(660, 0.12);
+      timerRunning = true;
+      lastTick = performance.now();
+      const btn = document.getElementById('timerStartPauseBtn');
+      btn.innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i><span>Pause</span>';
+      lucide.createIcons();
+
+      if (timerIntervalId) clearInterval(timerIntervalId);
+      timerIntervalId = setInterval(() => {
+        const now = performance.now();
+        const dt = now - lastTick;
+        lastTick = now;
+        elapsedMs += dt;
+
+        if (timerMode === 'interval') {
+          stepRemainingMs -= dt;
+          if (stepRemainingMs <= 0) {
+            currentStepIdx++;
+            if (currentStepIdx < intervalSteps.length) {
+              stepRemainingMs = intervalSteps[currentStepIdx].durationSec * 1000;
+              playBeep(intervalSteps[currentStepIdx].label.startsWith('Work') ? 1046 : 587, 0.22);
+            } else {
+              stepRemainingMs = 0;
+              playBeep(1174, 0.35);
+              stopTimerLoop();
+            }
+          }
+        }
+        updateTimerUI();
+      }, 100);
+    }
+
+    function renderLaps() {
+      const list = document.getElementById('lapsList');
+      document.getElementById('lapCountBadge').textContent = `${laps.length} lap${laps.length === 1 ? '' : 's'}`;
+      if (laps.length === 0) {
+        list.innerHTML = '<p class="text-slate-400 text-xs py-8 text-center">Hit Lap while the stopwatch is running to record splits.</p>';
+        return;
+      }
+      list.innerHTML = laps.slice().reverse().map((l, i) => {
+        const lapNum = laps.length - i;
+        return `
+          <div class="py-2.5 flex items-center justify-between text-xs sm:text-sm">
+            <span class="font-semibold text-slate-600">Lap ${lapNum}</span>
+            <span class="font-mono text-slate-500">+${formatTimerMs(l.splitMs)}</span>
+            <span class="font-mono font-bold text-slate-900">${formatTimerMs(l.totalMs)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('timerStartPauseBtn').addEventListener('click', toggleTimer);
+    document.getElementById('timerResetBtn').addEventListener('click', resetTimer);
+    document.getElementById('timerLapBtn').addEventListener('click', () => {
+      if (timerMode !== 'stopwatch' || elapsedMs === 0) return;
+      const prevTotal = laps.length > 0 ? laps[laps.length - 1].totalMs : 0;
+      laps.push({ totalMs: elapsedMs, splitMs: elapsedMs - prevTotal });
+      renderLaps();
+      updateTimerUI();
+    });
+
+    document.getElementById('timerSaveBtn').addEventListener('click', () => {
+      const mins = Math.max(1, Number((elapsedMs / 60000).toFixed(1)));
+      openLogModal({
+        type: timerMode === 'interval' ? 'Intervals' : 'Easy',
+        duration: mins,
+        notes: timerMode === 'interval' ? 'Completed with Interval Coach' : (laps.length > 0 ? `Recorded ${laps.length} laps` : '')
+      });
+    });
+
+    document.getElementById('muteToggleBtn').addEventListener('click', () => {
+      audioMuted = !audioMuted;
+      document.getElementById('muteLabel').textContent = audioMuted ? 'Muted' : 'Audio On';
+      const icon = document.querySelector('#muteToggleBtn i');
+      icon.setAttribute('data-lucide', audioMuted ? 'volume-x' : 'volume-2');
+      lucide.createIcons();
+    });
+
+    function setTimerMode(mode) {
+      timerMode = mode;
+      const swBtn = document.getElementById('modeStopwatchBtn');
+      const intBtn = document.getElementById('modeIntervalBtn');
+      const intPanel = document.getElementById('intervalConfigPanel');
+      const lapsPanel = document.getElementById('lapsPanel');
+      const intProg = document.getElementById('intervalProgressWrap');
+      const lapBtn = document.getElementById('timerLapBtn');
+
+      if (mode === 'stopwatch') {
+        swBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition';
+        intBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+        intPanel.classList.add('hidden');
+        lapsPanel.classList.remove('hidden');
+        intProg.classList.add('hidden');
+        lapBtn.classList.remove('hidden');
+      } else {
+        intBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition';
+        swBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+        intPanel.classList.remove('hidden');
+        lapsPanel.classList.add('hidden');
+        intProg.classList.remove('hidden');
+        lapBtn.classList.add('hidden');
+      }
+      resetTimer();
+    }
+
+    document.getElementById('modeStopwatchBtn').addEventListener('click', () => setTimerMode('stopwatch'));
+    document.getElementById('modeIntervalBtn').addEventListener('click', () => setTimerMode('interval'));
+    document.getElementById('applyIntervalBtn').addEventListener('click', () => {
+      resetTimer();
+      showToast('Interval workout loaded');
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.preset;
+        if (p === 'speed') {
+          document.getElementById('intWarmup').value = 5;
+          document.getElementById('intRepeats').value = 8;
+          document.getElementById('intWork').value = 60;
+          document.getElementById('intRest').value = 60;
+          document.getElementById('intCooldown').value = 5;
+        } else if (p === '800s') {
+          document.getElementById('intWarmup').value = 8;
+          document.getElementById('intRepeats').value = 6;
+          document.getElementById('intWork').value = 210;
+          document.getElementById('intRest').value = 120;
+          document.getElementById('intCooldown').value = 5;
+        } else if (p === 'tempo') {
+          document.getElementById('intWarmup').value = 8;
+          document.getElementById('intRepeats').value = 1;
+          document.getElementById('intWork').value = 1200;
+          document.getElementById('intRest').value = 0;
+          document.getElementById('intCooldown').value = 5;
+        }
+        resetTimer();
+        showToast('Preset loaded');
+      });
+    });
+
+    // ==================== PACE & ZONES CALCULATOR ====================
+    function updatePaceCalculator() {
+      const distMi = Math.max(0.1, Number(document.getElementById('calcDistance').value) || 0);
+      const hrs = Math.max(0, Number(document.getElementById('calcHours').value) || 0);
+      const mins = Math.max(0, Number(document.getElementById('calcMins').value) || 0);
+      const secs = Math.max(0, Number(document.getElementById('calcSecs').value) || 0);
+      const totalSec = hrs * 3600 + mins * 60 + secs;
+
+      if (distMi <= 0 || totalSec <= 0) {
+        document.getElementById('outPaceMi').textContent = '—';
+        document.getElementById('outPaceKm').textContent = '—';
+        return;
+      }
+
+      const secPerMi = totalSec / distMi;
+      const minPerMi = secPerMi / 60;
+      const minPerKm = minPerMi / 1.60934;
+
+      document.getElementById('outPaceMi').textContent = formatPace(minPerMi);
+      document.getElementById('outPaceKm').textContent = formatPace(minPerKm);
+
+      // Riegel predictions: T2 = T1 * (D2 / D1)^1.06
+      const riegel = (targetMi) => totalSec * Math.pow(targetMi / distMi, 1.06);
+      const t5k = riegel(3.10686);
+      const t10k = riegel(6.21371);
+      const tHalf = riegel(13.1094);
+
+      document.getElementById('pred5k').textContent = formatHMS(t5k);
+      document.getElementById('pred10k').textContent = formatHMS(t10k);
+      document.getElementById('predHalf').textContent = formatHMS(tHalf);
+
+      // Training zones based on 10K equivalent pace
+      const pace10kMin = (t10k / 6.21371) / 60;
+      const zones = [
+        { name: 'Recovery / Easy', desc: 'Conversational aerobic base', range: `${formatPace(pace10kMin * 1.18)} – ${formatPace(pace10kMin * 1.28)} /mi`, color: 'border-sky-200 bg-sky-50/60', tag: 'text-sky-700' },
+        { name: 'Long Run', desc: 'Steady Friday endurance', range: `${formatPace(pace10kMin * 1.14)} – ${formatPace(pace10kMin * 1.24)} /mi`, color: 'border-emerald-200 bg-emerald-50/60', tag: 'text-emerald-700' },
+        { name: 'Threshold / Tempo', desc: 'Comfortably hard (~60m race)', range: `${formatPace(pace10kMin * 1.01)} – ${formatPace(pace10kMin * 1.05)} /mi`, color: 'border-amber-200 bg-amber-50/60', tag: 'text-amber-700' },
+        { name: 'Intervals (VO2 Max)', desc: '400m–1200m track repeats', range: `${formatPace(pace10kMin * 0.91)} – ${formatPace(pace10kMin * 0.96)} /mi`, color: 'border-rose-200 bg-rose-50/60', tag: 'text-rose-700' }
+      ];
+
+      document.getElementById('trainingZonesGrid').innerHTML = zones.map(z => `
+        <div class="rounded-xl border p-3.5 ${z.color}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider ${z.tag}">${z.name}</span>
+          </div>
+          <p class="text-lg font-extrabold text-slate-900 mt-1">${z.range}</p>
+          <p class="text-xs text-slate-600 mt-0.5">${z.desc}</p>
+        </div>
+      `).join('');
+
+      // Splits Table
+      const tbody = document.getElementById('splitsTableBody');
+      const fullMiles = Math.floor(distMi);
+      const rows = [];
+      for (let m = 1; m <= fullMiles; m++) {
+        rows.push(`
+          <tr>
+            <td class="px-4 py-2 font-semibold text-slate-700">Mile ${m}</td>
+            <td class="px-4 py-2 text-slate-500">${formatPace(minPerMi)}/mi</td>
+            <td class="px-4 py-2 font-mono font-semibold text-slate-900 text-right">${formatHMS(m * secPerMi)}</td>
+          </tr>
+        `);
+      }
+      if (distMi - fullMiles > 0.02) {
+        rows.push(`
+          <tr class="bg-emerald-50/60">
+            <td class="px-4 py-2 font-bold text-emerald-800">Finish (${distMi.toFixed(2)} mi)</td>
+            <td class="px-4 py-2 text-emerald-700">${formatPace(minPerMi)}/mi</td>
+            <td class="px-4 py-2 font-mono font-bold text-emerald-900 text-right">${formatHMS(totalSec)}</td>
+          </tr>
+        `);
+      }
+      tbody.innerHTML = rows.join('');
+    }
+
+    document.querySelectorAll('.dist-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.dist-preset-btn').forEach(b => {
+          b.className = 'dist-preset-btn px-2 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition';
+        });
+        btn.className = 'dist-preset-btn px-2 py-1.5 text-xs font-semibold rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800 transition';
+        const d = Number(btn.dataset.dist);
+        document.getElementById('calcDistance').value = Number(d.toFixed(2));
+        // Set realistic default times per distance
+        if (d < 4) {
+          document.getElementById('calcHours').value = 0;
+          document.getElementById('calcMins').value = 23;
+          document.getElementById('calcSecs').value = 30;
+        } else if (d < 7) {
+          document.getElementById('calcHours').value = 0;
+          document.getElementById('calcMins').value = 48;
+          document.getElementById('calcSecs').value = 30;
+        } else if (d < 11) {
+          document.getElementById('calcHours').value = 1;
+          document.getElementById('calcMins').value = 20;
+          document.getElementById('calcSecs').value = 0;
+        } else {
+          document.getElementById('calcHours').value = 1;
+          document.getElementById('calcMins').value = 45;
+          document.getElementById('calcSecs').value = 0;
+        }
+        updatePaceCalculator();
+      });
+    });
+
+    ['calcDistance', 'calcHours', 'calcMins', 'calcSecs'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updatePaceCalculator);
+    });
+
+    // ==================== TRAINING PLAN BUILDER ====================
+    let generatedPlan = [];
+    let selectedPlanWeekIdx = 0;
+
+    function buildTrainingPlan() {
+      const race = document.getElementById('planRaceSelect').value;
+      const weeks = Number(document.getElementById('planWeeksSelect').value) || 8;
+      const base = Math.max(10, Math.min(60, Number(document.getElementById('planBaseInput').value) || 25));
+      const longDayIdx = Number(document.getElementById('planLongDaySelect').value);
+
+      const peakMultiplier = race === 'half' ? 1.38 : (race === '10k' ? 1.22 : 1.12);
+      const plan = [];
+
+      for (let w = 1; w <= weeks; w++) {
+        let phase = 'Base Build';
+        let factor = 1.0;
+
+        if (w === weeks) {
+          phase = 'Race Week Taper';
+          factor = 0.65;
+        } else if (w === weeks - 1 && weeks >= 8) {
+          phase = 'Taper';
+          factor = 0.85 * peakMultiplier;
+        } else if (w % 4 === 0 && w < weeks - 1) {
+          phase = 'Cutback Recovery';
+          factor = 0.88 + ((w - 1) / weeks) * (peakMultiplier - 1) * 0.7;
+        } else {
+          phase = w <= Math.ceil(weeks / 2) ? 'Aerobic Build' : 'Peak Specificity';
+          const progress = w / Math.max(1, weeks - 2);
+          factor = 1 + Math.min(1, progress) * (peakMultiplier - 1);
+        }
+
+        const weekTotal = Math.round(base * factor * 2) / 2;
+        const longShare = race === 'half' ? 0.30 : (race === '10k' ? 0.26 : 0.24);
+        const longMiles = Math.round(weekTotal * longShare * 2) / 2;
+        const remaining = Math.max(0, weekTotal - longMiles);
+
+        // Distribute remaining miles across 5 running days + 1 rest day (2 days after long run)
+        const restDayIdx = (longDayIdx + 2) % 7;
+        const tempoDayIdx = (longDayIdx + 6) % 7; // day before long run? No, 2 days before long run
+        const qualityTempoIdx = (longDayIdx + 5) % 7; // e.g., Wed if Fri is long
+        const qualityIntIdx = (longDayIdx + 3) % 7;   // e.g., Mon if Fri is long
+
+        const days = DAY_NAMES.map((dayName, dIdx) => {
+          if (dIdx === longDayIdx) {
+            return {
+              day: dayName,
+              type: 'Long Run',
+              plannedMiles: longMiles,
+              title: w === weeks ? `Race Day (${race.toUpperCase()})` : `Week ${w} Long Run`,
+              desc: w === weeks ? 'Execute pacing plan & trust your training' : 'Steady aerobic endurance; negative split final mile'
+            };
+          }
+          if (dIdx === restDayIdx) {
+            return {
+              day: dayName,
+              type: 'Rest',
+              plannedMiles: 0,
+              title: 'Rest & Mobility',
+              desc: 'Full recovery, stretching, or light walk'
+            };
+          }
+          if (dIdx === qualityIntIdx) {
+            const mi = Math.round(remaining * 0.24 * 2) / 2;
+            return {
+              day: dayName,
+              type: 'Intervals',
+              plannedMiles: mi,
+              title: race === '5k' ? '5K Speed Repeats' : 'VO2 / Threshold Intervals',
+              desc: 'Warmup + structured hard repeats with jog recoveries + cooldown'
+            };
+          }
+          if (dIdx === qualityTempoIdx) {
+            const mi = Math.round(remaining * 0.24 * 2) / 2;
+            return {
+              day: dayName,
+              type: 'Tempo',
+              plannedMiles: mi,
+              title: 'Sustained Tempo Run',
+              desc: 'Warmup + comfortably hard steady effort + cooldown'
+            };
+          }
+          // Remaining easy / recovery days
+          const isPreLong = dIdx === (longDayIdx + 6) % 7;
+          const mi = Math.round(remaining * (isPreLong ? 0.16 : 0.18) * 2) / 2;
+          return {
+            day: dayName,
+            type: isPreLong ? 'Recovery' : 'Easy',
+            plannedMiles: mi,
+            title: isPreLong ? 'Pre-Long Shakeout' : 'Easy Aerobic Run',
+            desc: isPreLong ? 'Short & relaxed to keep legs fresh for long run' : 'Conversational effort, focus on smooth cadence'
+          };
+        });
+
+        const exactTotal = days.reduce((s, d) => s + d.plannedMiles, 0);
+        plan.push({ week: w, phase, totalMiles: exactTotal, longDayName: FULL_DAY_NAMES[longDayIdx], days });
+      }
+
+      generatedPlan = plan;
+      if (selectedPlanWeekIdx >= plan.length) selectedPlanWeekIdx = 0;
+    }
+
+    function renderPlanView() {
+      if (generatedPlan.length === 0) buildTrainingPlan();
+
+      // Chart
+      const ctx = document.getElementById('planChart').getContext('2d');
+      if (planChartInstance) planChartInstance.destroy();
+      planChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: generatedPlan.map(w => `W${w.week}`),
+          datasets: [{
+            label: 'Weekly Miles',
+            data: generatedPlan.map(w => Number(w.totalMiles.toFixed(1))),
+            backgroundColor: generatedPlan.map((_, i) => i === selectedPlanWeekIdx ? '#059669' : '#cbd5e1'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Week pills
+      const pillsEl = document.getElementById('planWeekPills');
+      pillsEl.innerHTML = generatedPlan.map((w, idx) => `
+        <button data-plan-week="${idx}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${idx === selectedPlanWeekIdx ? 'bg-emerald-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+          Week ${w.week}
+        </button>
+      `).join('');
+
+      pillsEl.querySelectorAll('[data-plan-week]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedPlanWeekIdx = Number(btn.dataset.planWeek);
+          renderPlanView();
+        });
+      });
+
+      // Selected week detail
+      const wk = generatedPlan[selectedPlanWeekIdx];
+      document.getElementById('selectedPlanWeekTitle').textContent = `Week ${wk.week} — ${wk.phase}`;
+      document.getElementById('selectedPlanWeekMeta').textContent = `${wk.totalMiles.toFixed(1)} total miles • Long run on ${wk.longDayName}`;
+
+      document.getElementById('selectedPlanWeekDays').innerHTML = wk.days.map(d => {
+        const badgeStyle = TYPE_COLORS[d.type] || TYPE_COLORS['Easy'];
+        return `
+          <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-10 text-xs font-bold uppercase tracking-wider text-slate-400 shrink-0">${d.day}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-semibold text-slate-900">${d.title}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeStyle.bg} ${badgeStyle.text}">${d.type}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${d.desc}</p>
+              </div>
+            </div>
+            <div class="text-sm font-bold text-slate-900 shrink-0">${d.plannedMiles > 0 ? d.plannedMiles.toFixed(1) + ' mi' : 'Off'}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('generatePlanBtn').addEventListener('click', () => {
+      selectedPlanWeekIdx = 0;
+      buildTrainingPlan();
+      renderPlanView();
+      showToast('Training plan updated');
+    });
+
+    document.getElementById('applyPlanWeekBtn').addEventListener('click', () => {
+      const wk = generatedPlan[selectedPlanWeekIdx];
+      if (!wk) return;
+      state.weeklyGoal = Math.round(wk.totalMiles);
+      state.schedule = wk.days.map(d => ({
+        ...d,
+        completed: false,
+        actualMiles: 0,
+        durationMin: 0
+      }));
+      saveState();
+      switchTab('dashboard');
+      showToast(`Loaded Week ${wk.week} (${wk.totalMiles.toFixed(1)} mi) into Dashboard`);
+    });
+
+    // ==================== RUN LOG & MODAL ====================
+    function openLogModal(prefill = {}) {
+      document.getElementById('logDayIndex').value = prefill.dayIndex !== undefined ? prefill.dayIndex : '';
+      document.getElementById('logDate').value = prefill.date || getTodayISO();
+      document.getElementById('logType').value = prefill.type || 'Easy';
+      document.getElementById('logDistance').value = prefill.distance || '';
+      document.getElementById('logDuration').value = prefill.duration || '';
+      document.getElementById('logRpe').value = prefill.rpe || 5;
+      document.getElementById('logRpeVal').textContent = prefill.rpe || 5;
+      document.getElementById('logNotes').value = prefill.notes || '';
+      const routeSel = document.getElementById('logRouteId');
+      routeSel.innerHTML = '<option value="">No specific route</option>' +
+        state.routes.map(rt => `<option value="${rt.id}">${rt.name} (${rt.distance.toFixed(2)} mi)</option>`).join('');
+      routeSel.value = prefill.routeId || '';
+      document.getElementById('logModalTitle').textContent = prefill.dayIndex !== undefined
+        ? `Log ${state.schedule[prefill.dayIndex].day} Run`
+        : 'Log a Run';
+      document.getElementById('logModal').classList.remove('hidden');
+    }
+
+    function closeLogModal() {
+      document.getElementById('logModal').classList.add('hidden');
+    }
+
+    document.getElementById('openLogModalBtn').addEventListener('click', () => openLogModal());
+    document.getElementById('closeLogModalBtn').addEventListener('click', closeLogModal);
+    document.getElementById('cancelLogModalBtn').addEventListener('click', closeLogModal);
+    document.getElementById('logRpe').addEventListener('input', (e) => {
+      document.getElementById('logRpeVal').textContent = e.target.value;
+    });
+
+    document.getElementById('logRunForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const dayIdxRaw = document.getElementById('logDayIndex').value;
+      const date = document.getElementById('logDate').value || getTodayISO();
+      const type = document.getElementById('logType').value;
+      const distance = Number(document.getElementById('logDistance').value);
+      const duration = Number(document.getElementById('logDuration').value);
+      const rpe = Number(document.getElementById('logRpe').value);
+      const notes = document.getElementById('logNotes').value.trim();
+      const routeId = document.getElementById('logRouteId').value || '';
+
+      if (!distance || distance <= 0 || !duration || duration <= 0) return;
+
+      const entry = {
+        id: 'run_' + Date.now(),
+        date,
+        type,
+        distance,
+        duration,
+        rpe,
+        notes,
+        routeId
+      };
+      state.runs.unshift(entry);
+
+      if (dayIdxRaw !== '') {
+        const idx = Number(dayIdxRaw);
+        if (state.schedule[idx]) {
+          state.schedule[idx].completed = true;
+          state.schedule[idx].actualMiles = distance;
+          state.schedule[idx].durationMin = duration;
+        }
+      }
+
+      saveState();
+      closeLogModal();
+      if (activeTab === 'dashboard') renderDashboard();
+      if (activeTab === 'log') renderRunLog();
+      if (activeTab === 'routes') renderRoutesTab();
+      showToast(`Logged ${distance.toFixed(1)} mi ${type} run`);
+    });
+
+    function renderRunLog() {
+      const filter = document.getElementById('logFilterType').value;
+      const filtered = filter === 'all' ? state.runs : state.runs.filter(r => r.type === filter);
+
+      const totalMiles = filtered.reduce((s, r) => s + r.distance, 0);
+      const totalMin = filtered.reduce((s, r) => s + r.duration, 0);
+
+      document.getElementById('logTotalRuns').textContent = filtered.length;
+      document.getElementById('logTotalMiles').textContent = `${totalMiles.toFixed(1)} mi`;
+      document.getElementById('logAvgPace').textContent = totalMiles > 0 ? `${formatPace(totalMin / totalMiles)} /mi` : '—';
+
+      const listEl = document.getElementById('runLogList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-12 text-center">
+            <p class="text-sm font-semibold text-slate-600">No runs logged yet</p>
+            <p class="text-xs text-slate-400 mt-1">Click "+ Log Run" or check off a workout on your Dashboard to start building your history.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(r => {
+        const badgeStyle = TYPE_COLORS[r.type] || TYPE_COLORS['Easy'];
+        const pace = formatPace(r.duration / r.distance);
+        return `
+          <div class="py-3.5 flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-slate-400">${r.date}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeStyle.bg} ${badgeStyle.text}">${r.type}</span>
+                <span class="text-xs font-medium text-slate-500">RPE ${r.rpe}/10</span>
+                ${r.routeId && getRouteById(r.routeId) ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">${getRouteById(r.routeId).name}</span>` : ''}
+              </div>
+              <p class="text-sm font-bold text-slate-900 mt-1">${r.distance.toFixed(2)} mi in ${r.duration} min <span class="text-emerald-700 font-semibold">(${pace}/mi)</span></p>
+              ${r.notes ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${r.notes}</p>` : ''}
+            </div>
+            <button data-delete-run="${r.id}" title="Delete run" class="text-slate-400 hover:text-rose-600 p-2 rounded-lg transition shrink-0">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+      listEl.querySelectorAll('[data-delete-run]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.deleteRun;
+          state.runs = state.runs.filter(r => r.id !== id);
+          saveState();
+          renderRunLog();
+          showToast('Run deleted');
+        });
+      });
+    }
+
+    document.getElementById('logFilterType').addEventListener('change', renderRunLog);
+
+    // Export CSV
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (state.runs.length === 0) {
+        showToast('Log at least one run before exporting');
+        return;
+      }
+      const header = ['Date', 'Type', 'Distance_mi', 'Duration_min', 'Pace_min_per_mi', 'RPE', 'Notes'];
+      const rows = state.runs.map(r => [
+        r.date,
+        r.type,
+        r.distance,
+        r.duration,
+        formatPace(r.duration / r.distance),
+        r.rpe,
+        `"${(r.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+      const blob = new Blob([[header.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stridelab-runs-${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    });
+
+    // Export JSON
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stridelab-backup-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup downloaded');
+    });
+
+    // Import JSON
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (imported && Array.isArray(imported.runs)) {
+            state.runs = imported.runs;
+            if (Array.isArray(imported.schedule) && imported.schedule.length === 7) {
+              state.schedule = imported.schedule;
+            }
+            if (imported.weeklyGoal) state.weeklyGoal = Number(imported.weeklyGoal);
+            if (Array.isArray(imported.routes)) state.routes = imported.routes;
+            saveState();
+            renderRunLog();
+            showToast(`Imported ${state.runs.length} runs`);
+          } else {
+            showToast('Invalid backup file format');
+          }
+        } catch (err) {
+          showToast('Could not parse JSON file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // ==================== ROUTES & LIVE MAP TRACKING ====================
+    const DEFAULT_CENTER = [44.7247, -93.4417]; // Prior Lake, MN
+    const TILE_STREET = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+    const TILE_SAT = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+
+    let routeMap = null;
+    let currentTileLayer = null;
+    let isSatellite = false;
+    let activePolyline = null;
+    let savedRoutePolyline = null;
+    let runnerMarker = null;
+    let waypointMarkers = [];
+
+    let isGpsTracking = false;
+    let gpsWatchId = null;
+    let gpsTimerId = null;
+    let gpsStartTime = 0;
+    let trackedPoints = []; // [[lat, lng], ...]
+    let trackedDistanceMi = 0;
+    let trackedElapsedSec = 0;
+
+    let isDrawMode = false;
+    let isSimulating = false;
+    let simIntervalId = null;
+
+    let selectedRouteId = null;
+    let routeHistoryChartInstance = null;
+    let pendingSaveMode = 'route_only'; // 'route_only' | 'tracked_run'
+
+    function getRouteById(id) {
+      return state.routes.find(r => r.id === id) || null;
+    }
+
+    function haversineMiles(p1, p2) {
+      const R = 3958.7613;
+      const toRad = deg => (deg * Math.PI) / 180;
+      const dLat = toRad(p2[0] - p1[0]);
+      const dLon = toRad(p2[1] - p1[1]);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(p1[0])) * Math.cos(toRad(p2[0])) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function totalPathMiles(points) {
+      let sum = 0;
+      for (let i = 1; i < points.length; i++) {
+        sum += haversineMiles(points[i - 1], points[i]);
+      }
+      return sum;
+    }
+
+    function findMatchingRoute(points, distMi) {
+      if (!points || points.length < 2 || state.routes.length === 0) return null;
+      const start = points[0];
+      const end = points[points.length - 1];
+      let bestMatch = null;
+      let bestScore = Infinity;
+      state.routes.forEach(rt => {
+        if (!rt.points || rt.points.length < 2) return;
+        const dStart = haversineMiles(start, rt.points[0]);
+        const dEnd = haversineMiles(end, rt.points[rt.points.length - 1]);
+        const distDiffRatio = rt.distance > 0 ? Math.abs(distMi - rt.distance) / rt.distance : 1;
+        if (dStart <= 0.3 && dEnd <= 0.3 && distDiffRatio <= 0.2) {
+          const score = dStart + dEnd + distDiffRatio;
+          if (score < bestScore) {
+            bestScore = score;
+            bestMatch = rt;
+          }
+        }
+      });
+      return bestMatch;
+    }
+
+    function getRouteRuns(routeId) {
+      return state.runs
+        .filter(r => r.routeId === routeId && r.distance > 0 && r.duration > 0)
+        .sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function getRoutePr(routeId) {
+      const runs = getRouteRuns(routeId);
+      if (runs.length === 0) return null;
+      return runs.reduce((best, r) => (r.duration < best.duration ? r : best), runs[0]);
+    }
+
+    function initRouteMapIfNeeded() {
+      if (routeMap || typeof L === 'undefined') return;
+      routeMap = L.map('routeMap').setView(DEFAULT_CENTER, 14);
+      currentTileLayer = L.tileLayer(TILE_STREET, {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }).addTo(routeMap);
+
+      routeMap.on('click', (e) => {
+        if (isPinStartMode) {
+          setSuggestStart([Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5))], 'Custom Map Pin');
+          isPinStartMode = false;
+          document.getElementById('suggestPinStartLabel').textContent = 'Pin Start on Map';
+          document.getElementById('suggestPinStartBtn').classList.remove('bg-indigo-100', 'text-indigo-800');
+          showToast('Starting point updated! Click Suggest Routes.');
+          return;
+        }
+        if (!isDrawMode || isGpsTracking || isSimulating) return;
+        const pt = [Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6))];
+        trackedPoints.push(pt);
+        trackedDistanceMi = totalPathMiles(trackedPoints);
+        redrawActivePath();
+        updateTrackTelemetry();
+        updateDrawButtons();
+      });
+    }
+
+    function clearWaypointMarkers() {
+      waypointMarkers.forEach(m => { if (routeMap) routeMap.removeLayer(m); });
+      waypointMarkers = [];
+    }
+
+    function redrawActivePath() {
+      if (!routeMap) return;
+      if (activePolyline) {
+        routeMap.removeLayer(activePolyline);
+        activePolyline = null;
+      }
+      clearWaypointMarkers();
+
+      if (trackedPoints.length > 0) {
+        activePolyline = L.polyline(trackedPoints, {
+          color: '#059669',
+          weight: 5,
+          opacity: 0.9
+        }).addTo(routeMap);
+
+        const startMarker = L.circleMarker(trackedPoints[0], {
+          radius: 6, fillColor: '#10b981', color: '#ffffff', weight: 2, fillOpacity: 1
+        }).addTo(routeMap);
+        waypointMarkers.push(startMarker);
+
+        if (trackedPoints.length > 1) {
+          const endMarker = L.circleMarker(trackedPoints[trackedPoints.length - 1], {
+            radius: 6, fillColor: '#0f172a', color: '#ffffff', weight: 2, fillOpacity: 1
+          }).addTo(routeMap);
+          waypointMarkers.push(endMarker);
+        }
+      }
+    }
+
+    function showSavedRouteOnMap(route) {
+      initRouteMapIfNeeded();
+      if (!routeMap) return;
+      if (savedRoutePolyline) {
+        routeMap.removeLayer(savedRoutePolyline);
+        savedRoutePolyline = null;
+      }
+      if (route && route.points && route.points.length >= 2) {
+        savedRoutePolyline = L.polyline(route.points, {
+          color: '#0284c7',
+          weight: 5,
+          opacity: 0.75,
+          dashArray: isGpsTracking || isSimulating ? '8 6' : null
+        }).addTo(routeMap);
+        routeMap.fitBounds(savedRoutePolyline.getBounds(), { padding: [36, 36] });
+      }
+    }
+
+    function updateTrackTelemetry() {
+      document.getElementById('trackDistance').textContent = `${trackedDistanceMi.toFixed(2)} mi`;
+      document.getElementById('trackElapsed').textContent = formatHMS(trackedElapsedSec);
+      const paceVal = (trackedDistanceMi > 0.02 && trackedElapsedSec > 0)
+        ? (trackedElapsedSec / 60) / trackedDistanceMi
+        : 0;
+      document.getElementById('trackPace').textContent = paceVal > 0 ? `${formatPace(paceVal)} /mi` : '— /mi';
+
+      // Compare live pace vs selected route PR pace
+      const vsPrEl = document.getElementById('trackVsPr');
+      const refRoute = selectedRouteId ? getRouteById(selectedRouteId) : null;
+      const pr = refRoute ? getRoutePr(refRoute.id) : null;
+      if (pr && paceVal > 0) {
+        const prPace = pr.duration / pr.distance;
+        const diffSec = Math.round((paceVal - prPace) * 60);
+        if (diffSec <= 0) {
+          vsPrEl.textContent = `${Math.abs(diffSec)}s/mi faster`;
+          vsPrEl.className = 'text-lg font-extrabold text-emerald-400 tabular-nums';
+        } else {
+          vsPrEl.textContent = `+${diffSec}s/mi slower`;
+          vsPrEl.className = 'text-lg font-extrabold text-amber-400 tabular-nums';
+        }
+      } else {
+        vsPrEl.textContent = '—';
+        vsPrEl.className = 'text-lg font-extrabold text-slate-300 tabular-nums';
+      }
+    }
+
+    function updateDrawButtons() {
+      const undoBtn = document.getElementById('undoWaypointBtn');
+      const saveBtn = document.getElementById('saveDrawnRouteBtn');
+      if (isDrawMode && trackedPoints.length > 0) {
+        undoBtn.classList.remove('hidden');
+      } else {
+        undoBtn.classList.add('hidden');
+      }
+      if (isDrawMode && trackedPoints.length >= 2) {
+        saveBtn.classList.remove('hidden');
+      } else {
+        saveBtn.classList.add('hidden');
+      }
+    }
+
+    function stopGpsTracking() {
+      if (gpsWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      if (gpsTimerId) {
+        clearInterval(gpsTimerId);
+        gpsTimerId = null;
+      }
+      isGpsTracking = false;
+      document.getElementById('startGpsLabel').textContent = 'Start GPS Run';
+      document.getElementById('startGpsRunBtn').classList.remove('bg-rose-600', 'hover:bg-rose-700');
+      document.getElementById('startGpsRunBtn').classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+    }
+
+    function stopSimulation() {
+      if (simIntervalId) {
+        clearInterval(simIntervalId);
+        simIntervalId = null;
+      }
+      isSimulating = false;
+      document.getElementById('simulateRunLabel').textContent = 'Simulate Run';
+    }
+
+    function clearActiveTrack() {
+      stopGpsTracking();
+      stopSimulation();
+      trackedPoints = [];
+      trackedDistanceMi = 0;
+      trackedElapsedSec = 0;
+      if (activePolyline && routeMap) {
+        routeMap.removeLayer(activePolyline);
+        activePolyline = null;
+      }
+      if (runnerMarker && routeMap) {
+        routeMap.removeLayer(runnerMarker);
+        runnerMarker = null;
+      }
+      clearWaypointMarkers();
+      document.getElementById('finishTrackedRunBtn').classList.add('hidden');
+      updateDrawButtons();
+      updateTrackTelemetry();
+    }
+
+    // GPS Run Button
+    document.getElementById('startGpsRunBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      if (isGpsTracking) {
+        stopGpsTracking();
+        document.getElementById('mapStatusText').textContent = 'GPS paused. Click Finish & Save to store this route and run.';
+        return;
+      }
+      if (!navigator.geolocation) {
+        showToast('Geolocation is not supported in this browser. Use Draw Route or Simulate Run.');
+        return;
+      }
+      stopSimulation();
+      isDrawMode = false;
+      document.getElementById('drawRouteLabel').textContent = 'Draw Route';
+      updateDrawButtons();
+
+      trackedPoints = [];
+      trackedDistanceMi = 0;
+      trackedElapsedSec = 0;
+      gpsStartTime = Date.now();
+      isGpsTracking = true;
+      document.getElementById('startGpsLabel').textContent = 'Pause GPS';
+      document.getElementById('startGpsRunBtn').classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+      document.getElementById('startGpsRunBtn').classList.add('bg-rose-600', 'hover:bg-rose-700');
+      document.getElementById('finishTrackedRunBtn').classList.remove('hidden');
+      document.getElementById('mapStatusText').textContent = 'Acquiring GPS signal and recording your route...';
+
+      if (gpsTimerId) clearInterval(gpsTimerId);
+      gpsTimerId = setInterval(() => {
+        trackedElapsedSec = Math.floor((Date.now() - gpsStartTime) / 1000);
+        updateTrackTelemetry();
+      }, 1000);
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const pt = [pos.coords.latitude, pos.coords.longitude];
+          if (trackedPoints.length === 0 || haversineMiles(trackedPoints[trackedPoints.length - 1], pt) > 0.005) {
+            trackedPoints.push(pt);
+            trackedDistanceMi = totalPathMiles(trackedPoints);
+            redrawActivePath();
+            if (runnerMarker) routeMap.removeLayer(runnerMarker);
+            runnerMarker = L.circleMarker(pt, {
+              radius: 8, fillColor: '#10b981', color: '#ffffff', weight: 3, fillOpacity: 1
+            }).addTo(routeMap);
+            routeMap.panTo(pt);
+            document.getElementById('mapStatusText').textContent = `GPS locked (±${Math.round(pos.coords.accuracy)}m) • Recording route live`;
+            updateTrackTelemetry();
+          }
+        },
+        () => {
+          stopGpsTracking();
+          document.getElementById('mapStatusText').textContent = 'Location permission unavailable here — try Draw Route or Simulate Run.';
+          showToast('GPS blocked or unavailable. Use Draw Route or Simulate Run.');
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    });
+
+    // Finish & Save Tracked Run
+    document.getElementById('finishTrackedRunBtn').addEventListener('click', () => {
+      stopGpsTracking();
+      stopSimulation();
+      if (trackedPoints.length < 2) {
+        showToast('Record at least 2 GPS points (or draw a route) before saving.');
+        return;
+      }
+      openSaveRouteModal('tracked_run');
+    });
+
+    // Draw Route Mode
+    document.getElementById('toggleDrawRouteBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      if (isGpsTracking || isSimulating) {
+        showToast('Stop active tracking before drawing a route.');
+        return;
+      }
+      isDrawMode = !isDrawMode;
+      const btn = document.getElementById('toggleDrawRouteBtn');
+      if (isDrawMode) {
+        document.getElementById('drawRouteLabel').textContent = 'Drawing...';
+        btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-800');
+        document.getElementById('mapStatusText').textContent = 'Click points on the map to plot your route. Click Save Route when done.';
+      } else {
+        document.getElementById('drawRouteLabel').textContent = 'Draw Route';
+        btn.classList.remove('bg-emerald-50', 'border-emerald-500', 'text-emerald-800');
+        document.getElementById('mapStatusText').textContent = 'Track via GPS while running, or draw waypoints to save and compare routes.';
+      }
+      updateDrawButtons();
+    });
+
+    document.getElementById('undoWaypointBtn').addEventListener('click', () => {
+      if (trackedPoints.length === 0) return;
+      trackedPoints.pop();
+      trackedDistanceMi = totalPathMiles(trackedPoints);
+      redrawActivePath();
+      updateTrackTelemetry();
+      updateDrawButtons();
+    });
+
+    document.getElementById('clearMapTrackBtn').addEventListener('click', () => {
+      clearActiveTrack();
+      showToast('Map track cleared');
+    });
+
+    document.getElementById('saveDrawnRouteBtn').addEventListener('click', () => {
+      if (trackedPoints.length < 2) return;
+      openSaveRouteModal('route_only');
+    });
+
+    // Locate Me
+    document.getElementById('mapLocateBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      if (!navigator.geolocation) {
+        showToast('Geolocation not available in this browser');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          routeMap.setView([pos.coords.latitude, pos.coords.longitude], 15);
+          showToast('Centered on your location');
+        },
+        () => showToast('Could not access location; centered on Prior Lake, MN')
+      );
+    });
+
+    // Street / Satellite Toggle
+    document.getElementById('mapLayerToggleBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      if (!routeMap) return;
+      isSatellite = !isSatellite;
+      if (currentTileLayer) routeMap.removeLayer(currentTileLayer);
+      currentTileLayer = L.tileLayer(isSatellite ? TILE_SAT : TILE_STREET, {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }).addTo(routeMap);
+      document.getElementById('mapLayerLabel').textContent = isSatellite ? 'Streets' : 'Satellite';
+    });
+
+    // Simulate Live Run on Selected or Drawn Route
+    document.getElementById('simulateRunBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      if (isSimulating) {
+        stopSimulation();
+        document.getElementById('finishTrackedRunBtn').classList.remove('hidden');
+        document.getElementById('mapStatusText').textContent = 'Simulation paused. Click Finish & Save to log this run vs. your PR.';
+        return;
+      }
+      let sourcePts = trackedPoints.length >= 2 ? trackedPoints.slice() : null;
+      if (!sourcePts && selectedRouteId) {
+        const rt = getRouteById(selectedRouteId);
+        if (rt && rt.points && rt.points.length >= 2) sourcePts = rt.points.slice();
+      }
+      if (!sourcePts) {
+        showToast('Select a saved route, draw waypoints, or click "Try Demo Route" first.');
+        return;
+      }
+
+      stopGpsTracking();
+      isDrawMode = false;
+      document.getElementById('drawRouteLabel').textContent = 'Draw Route';
+      updateDrawButtons();
+
+      // Interpolate points for smooth animation
+      const densePts = [];
+      for (let i = 0; i < sourcePts.length - 1; i++) {
+        const a = sourcePts[i];
+        const b = sourcePts[i + 1];
+        const segSteps = 8;
+        for (let s = 0; s < segSteps; s++) {
+          const t = s / segSteps;
+          densePts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+      }
+      densePts.push(sourcePts[sourcePts.length - 1]);
+
+      const totalSimDist = totalPathMiles(densePts);
+      const targetPaceMinPerMi = 7.75 + (Math.random() * 0.7 - 0.35); // ~7:25-8:05/mi simulated pace
+      const targetTotalSec = Math.round(totalSimDist * targetPaceMinPerMi * 60);
+
+      trackedPoints = [densePts[0]];
+      trackedDistanceMi = 0;
+      trackedElapsedSec = 0;
+      isSimulating = true;
+      document.getElementById('simulateRunLabel').textContent = 'Stop Sim';
+      document.getElementById('finishTrackedRunBtn').classList.remove('hidden');
+      document.getElementById('mapStatusText').textContent = 'Simulating live run along route...';
+
+      let stepIdx = 1;
+      if (simIntervalId) clearInterval(simIntervalId);
+      simIntervalId = setInterval(() => {
+        if (stepIdx >= densePts.length) {
+          stopSimulation();
+          document.getElementById('mapStatusText').textContent = 'Simulated run complete! Click Finish & Save to compare vs. prior runs.';
+          showToast('Simulated run finished — click Finish & Save to log it!');
+          return;
+        }
+        trackedPoints.push(densePts[stepIdx]);
+        trackedDistanceMi = totalPathMiles(trackedPoints);
+        trackedElapsedSec = Math.round((stepIdx / (densePts.length - 1)) * targetTotalSec);
+        redrawActivePath();
+        if (runnerMarker) routeMap.removeLayer(runnerMarker);
+        runnerMarker = L.circleMarker(densePts[stepIdx], {
+          radius: 8, fillColor: '#10b981', color: '#ffffff', weight: 3, fillOpacity: 1
+        }).addTo(routeMap);
+        updateTrackTelemetry();
+        stepIdx++;
+      }, 120);
+    });
+
+    // Try Demo Route (Prior Lake Loop with 3 sample attempts for instant testing)
+    document.getElementById('loadDemoRouteBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      const existing = state.routes.find(r => r.id === 'route_demo_prior_lake');
+      if (existing) {
+        selectedRouteId = existing.id;
+        showSavedRouteOnMap(existing);
+        renderRoutesTab();
+        showToast('Loaded Prior Lake Demo Loop');
+        return;
+      }
+      const demoPoints = [
+        [44.7247, -93.4417],
+        [44.7285, -93.4375],
+        [44.7322, -93.4305],
+        [44.7336, -93.4210],
+        [44.7290, -93.4152],
+        [44.7224, -93.4185],
+        [44.7198, -93.4288],
+        [44.7218, -93.4372],
+        [44.7247, -93.4417]
+      ];
+      const dist = Number(totalPathMiles(demoPoints).toFixed(2));
+      const demoRoute = {
+        id: 'route_demo_prior_lake',
+        name: 'Prior Lake Neighborhood Loop (Demo)',
+        distance: dist,
+        points: demoPoints,
+        createdAt: getTodayISO()
+      };
+      state.routes.push(demoRoute);
+      // Add 3 sample attempts so comparison chart & deltas are immediately visible
+      const demoRuns = [
+        { id: 'run_demo_1', date: '2026-11-18', type: 'Easy', distance: dist, duration: Number((dist * 8.35).toFixed(1)), rpe: 5, notes: 'Demo baseline run', routeId: demoRoute.id },
+        { id: 'run_demo_2', date: '2026-11-25', type: 'Tempo', distance: dist, duration: Number((dist * 7.95).toFixed(1)), rpe: 7, notes: 'Demo tempo effort', routeId: demoRoute.id },
+        { id: 'run_demo_3', date: '2026-12-02', type: 'Easy', distance: dist, duration: Number((dist * 8.10).toFixed(1)), rpe: 6, notes: 'Demo steady run', routeId: demoRoute.id }
+      ];
+      state.runs.push(...demoRuns);
+      selectedRouteId = demoRoute.id;
+      saveState();
+      showSavedRouteOnMap(demoRoute);
+      renderRoutesTab();
+      showToast('Demo route loaded with 3 comparison runs');
+    });
+
+    // Save Route Modal logic
+    function openSaveRouteModal(mode) {
+      pendingSaveMode = mode;
+      const dist = Number(trackedDistanceMi.toFixed(2));
+      const matched = findMatchingRoute(trackedPoints, dist);
+
+      const sel = document.getElementById('saveRouteTargetSelect');
+      sel.innerHTML = '<option value="__new__">+ Create New Named Route</option>' +
+        state.routes.map(rt => `<option value="${rt.id}">${rt.name} (${rt.distance.toFixed(2)} mi)</option>`).join('');
+
+      const banner = document.getElementById('matchedRouteBanner');
+      if (matched) {
+        sel.value = matched.id;
+        banner.classList.remove('hidden');
+      } else if (mode === 'tracked_run' && selectedRouteId && getRouteById(selectedRouteId)) {
+        sel.value = selectedRouteId;
+        banner.classList.add('hidden');
+      } else {
+        sel.value = '__new__';
+        banner.classList.add('hidden');
+      }
+
+      document.getElementById('saveRouteModalTitle').textContent = mode === 'tracked_run' ? 'Save Tracked Run & Route' : 'Save Drawn Route';
+      document.getElementById('saveRouteDist').value = dist > 0 ? dist : 3.0;
+      document.getElementById('saveRouteDur').value = mode === 'tracked_run' ? Math.max(1, Number((trackedElapsedSec / 60).toFixed(1))) : '';
+      document.getElementById('saveRouteDurWrap').classList.toggle('hidden', mode !== 'tracked_run');
+      document.getElementById('saveRouteTypeWrap').classList.toggle('hidden', mode !== 'tracked_run');
+      document.getElementById('newRouteNameInput').value = '';
+      toggleNewRouteNameVisibility();
+
+      document.getElementById('saveRouteModal').classList.remove('hidden');
+    }
+
+    function toggleNewRouteNameVisibility() {
+      const isNew = document.getElementById('saveRouteTargetSelect').value === '__new__';
+      document.getElementById('newRouteNameWrap').classList.toggle('hidden', !isNew);
+    }
+
+    document.getElementById('saveRouteTargetSelect').addEventListener('change', toggleNewRouteNameVisibility);
+    document.getElementById('closeSaveRouteModalBtn').addEventListener('click', () => document.getElementById('saveRouteModal').classList.add('hidden'));
+    document.getElementById('cancelSaveRouteModalBtn').addEventListener('click', () => document.getElementById('saveRouteModal').classList.add('hidden'));
+
+    document.getElementById('saveRouteForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const targetVal = document.getElementById('saveRouteTargetSelect').value;
+      const dist = Number(document.getElementById('saveRouteDist').value);
+      if (!dist || dist <= 0) return;
+
+      let routeId = targetVal;
+      if (targetVal === '__new__') {
+        const name = document.getElementById('newRouteNameInput').value.trim() || `Route ${state.routes.length + 1}`;
+        const newRoute = {
+          id: 'route_' + Date.now(),
+          name,
+          distance: dist,
+          points: trackedPoints.slice(),
+          createdAt: getTodayISO()
+        };
+        state.routes.push(newRoute);
+        routeId = newRoute.id;
+      }
+
+      if (pendingSaveMode === 'tracked_run') {
+        const dur = Number(document.getElementById('saveRouteDur').value);
+        const type = document.getElementById('saveRouteType').value;
+        const rpe = Number(document.getElementById('saveRouteRpe').value) || 6;
+        if (dur > 0) {
+          state.runs.unshift({
+            id: 'run_' + Date.now(),
+            date: getTodayISO(),
+            type,
+            distance: dist,
+            duration: dur,
+            rpe,
+            notes: 'Tracked on map',
+            routeId
+          });
+        }
+      }
+
+      selectedRouteId = routeId;
+      isDrawMode = false;
+      document.getElementById('drawRouteLabel').textContent = 'Draw Route';
+      document.getElementById('toggleDrawRouteBtn').classList.remove('bg-emerald-50', 'border-emerald-500', 'text-emerald-800');
+      clearActiveTrack();
+      saveState();
+      document.getElementById('saveRouteModal').classList.add('hidden');
+      const rt = getRouteById(routeId);
+      if (rt) showSavedRouteOnMap(rt);
+      renderRoutesTab();
+      showToast(pendingSaveMode === 'tracked_run' ? 'Run & route saved!' : 'Route saved to library!');
+    });
+
+    // Render Saved Routes & Performance Comparison
+    function renderRoutesTab() {
+      const listEl = document.getElementById('savedRoutesList');
+      document.getElementById('savedRoutesCount').textContent = state.routes.length;
+
+      // Sort by frequency (most run first), then most recent
+      const sortedRoutes = state.routes.slice().sort((a, b) => {
+        const countDiff = getRouteRuns(b.id).length - getRouteRuns(a.id).length;
+        return countDiff !== 0 ? countDiff : b.id.localeCompare(a.id);
+      });
+
+      if (sortedRoutes.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-8 text-center">
+            <p class="text-sm font-semibold text-slate-600">No saved routes yet</p>
+            <p class="text-xs text-slate-400 mt-1">Draw a route on the map, record a GPS run, or click "Try Demo Route" to start tracking route PRs.</p>
+          </div>
+        `;
+      } else {
+        if (!selectedRouteId || !getRouteById(selectedRouteId)) {
+          selectedRouteId = sortedRoutes[0].id;
+        }
+        listEl.innerHTML = sortedRoutes.map(rt => {
+          const runs = getRouteRuns(rt.id);
+          const pr = getRoutePr(rt.id);
+          const isSelected = rt.id === selectedRouteId;
+          const isFrequent = runs.length >= 2;
+          return `
+            <button data-select-route="${rt.id}" class="w-full text-left px-5 py-3.5 transition flex items-center justify-between gap-3 ${isSelected ? 'bg-emerald-50/70 border-l-4 border-emerald-600' : 'hover:bg-slate-50'}">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-bold text-slate-900 truncate">${rt.name}</span>
+                  ${isFrequent ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Frequent</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${rt.distance.toFixed(2)} mi • ${runs.length} run${runs.length === 1 ? '' : 's'}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-xs font-bold text-emerald-700">${pr ? formatPace(pr.duration / pr.distance) + '/mi' : 'No PR'}</p>
+                <p class="text-[11px] text-slate-400">${pr ? 'PR ' + formatHMS(pr.duration * 60) : 'Tap to view'}</p>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-select-route]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedRouteId = btn.dataset.selectRoute;
+            const rt = getRouteById(selectedRouteId);
+            if (rt) showSavedRouteOnMap(rt);
+            renderRoutesTab();
+          });
+        });
+      }
+
+      renderRouteComparison();
+    }
+
+    function renderRouteComparison() {
+      const rt = selectedRouteId ? getRouteById(selectedRouteId) : null;
+      const emptyEl = document.getElementById('compEmptyState');
+      const activeEl = document.getElementById('compActiveContent');
+      const actionBtns = document.getElementById('compActionBtns');
+      const freqBadge = document.getElementById('compFrequentBadge');
+
+      if (!rt) {
+        document.getElementById('compRouteTitle').textContent = 'Route Performance vs. Prior Runs';
+        document.getElementById('compRouteMeta').textContent = 'Select a saved route above or track a run to compare your pace and finish times over time.';
+        emptyEl.classList.remove('hidden');
+        activeEl.classList.add('hidden');
+        actionBtns.classList.add('hidden');
+        freqBadge.classList.add('hidden');
+        return;
+      }
+
+      const runs = getRouteRuns(rt.id);
+      document.getElementById('compRouteTitle').textContent = rt.name;
+      document.getElementById('compRouteMeta').textContent = `${rt.distance.toFixed(2)} miles • ${runs.length} recorded attempt${runs.length === 1 ? '' : 's'}`;
+      actionBtns.classList.remove('hidden');
+      freqBadge.classList.toggle('hidden', runs.length < 2);
+
+      if (runs.length === 0) {
+        emptyEl.classList.remove('hidden');
+        emptyEl.innerHTML = `
+          <p class="text-sm font-semibold text-slate-600">No runs logged on "${rt.name}" yet</p>
+          <p class="text-xs text-slate-400 mt-1">Click "Log Run on Route" or "Simulate Run" to set your baseline time.</p>
+        `;
+        activeEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      activeEl.classList.remove('hidden');
+
+      const pr = getRoutePr(rt.id);
+      const latest = runs[runs.length - 1];
+      const prev = runs.length >= 2 ? runs[runs.length - 2] : null;
+      const avgPace = runs.reduce((s, r) => s + (r.duration / r.distance), 0) / runs.length;
+
+      document.getElementById('compPrTime').textContent = formatHMS(pr.duration * 60);
+      document.getElementById('compPrPace').textContent = `${formatPace(pr.duration / pr.distance)} /mi (${pr.date})`;
+      document.getElementById('compLatestTime').textContent = formatHMS(latest.duration * 60);
+      document.getElementById('compAvgPace').textContent = `${formatPace(avgPace)} /mi`;
+      document.getElementById('compRunCount').textContent = `${runs.length} attempt${runs.length === 1 ? '' : 's'}`;
+
+      const vsPrSec = Math.round((latest.duration - pr.duration) * 60);
+      const latestDeltaEl = document.getElementById('compLatestDelta');
+      if (vsPrSec === 0) {
+        latestDeltaEl.textContent = 'Matches Route PR!';
+        latestDeltaEl.className = 'text-xs font-bold text-emerald-700 mt-0.5';
+      } else {
+        latestDeltaEl.textContent = `+${formatHMS(vsPrSec)} behind PR`;
+        latestDeltaEl.className = 'text-xs font-semibold text-amber-700 mt-0.5';
+      }
+
+      const prevDeltaEl = document.getElementById('compPrevDelta');
+      if (prev) {
+        const diffSec = Math.round((latest.duration - prev.duration) * 60);
+        if (diffSec < 0) {
+          prevDeltaEl.textContent = `-${formatHMS(Math.abs(diffSec))}`;
+          prevDeltaEl.className = 'text-xl font-extrabold text-emerald-600 mt-0.5';
+        } else if (diffSec > 0) {
+          prevDeltaEl.textContent = `+${formatHMS(diffSec)}`;
+          prevDeltaEl.className = 'text-xl font-extrabold text-amber-600 mt-0.5';
+        } else {
+          prevDeltaEl.textContent = 'Even';
+          prevDeltaEl.className = 'text-xl font-extrabold text-slate-700 mt-0.5';
+        }
+      } else {
+        prevDeltaEl.textContent = 'Baseline';
+        prevDeltaEl.className = 'text-xl font-extrabold text-slate-500 mt-0.5';
+      }
+
+      // Attempts table (newest first)
+      document.getElementById('compAttemptsBody').innerHTML = runs.slice().reverse().map(r => {
+        const pace = formatPace(r.duration / r.distance);
+        const diffSec = Math.round((r.duration - pr.duration) * 60);
+        const isPr = r.id === pr.id;
+        const badgeStyle = TYPE_COLORS[r.type] || TYPE_COLORS['Easy'];
+        return `
+          <tr class="${isPr ? 'bg-emerald-50/50' : ''}">
+            <td class="px-3.5 py-2.5 font-semibold text-slate-700">${r.date}</td>
+            <td class="px-3.5 py-2.5 font-mono font-bold text-slate-900">${formatHMS(r.duration * 60)}</td>
+            <td class="px-3.5 py-2.5 text-slate-700 font-medium">${pace}/mi</td>
+            <td class="px-3.5 py-2.5 font-semibold ${isPr ? 'text-emerald-700' : 'text-amber-700'}">${isPr ? 'PR' : '+' + formatHMS(diffSec)}</td>
+            <td class="px-3.5 py-2.5 text-right"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeStyle.bg} ${badgeStyle.text}">${r.type}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      // Pace Trend Chart
+      const ctx = document.getElementById('routeHistoryChart').getContext('2d');
+      if (routeHistoryChartInstance) routeHistoryChartInstance.destroy();
+      const paceSeries = runs.map(r => Number((r.duration / r.distance).toFixed(2)));
+      const prPaceVal = Number((pr.duration / pr.distance).toFixed(2));
+      routeHistoryChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: runs.map(r => r.date),
+          datasets: [
+            {
+              label: 'Pace (min/mi)',
+              data: paceSeries,
+              borderColor: '#059669',
+              backgroundColor: 'rgba(5, 150, 105, 0.12)',
+              fill: true,
+              tension: 0.25,
+              pointRadius: 4,
+              pointBackgroundColor: '#059669'
+            },
+            {
+              label: 'Route PR',
+              data: runs.map(() => prPaceVal),
+              borderColor: '#94a3b8',
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctxItem) => `${ctxItem.dataset.label}: ${formatPace(ctxItem.parsed.y)} /mi`
+              }
+            }
+          },
+          scales: {
+            y: {
+              reverse: true,
+              title: { display: true, text: 'min/mi (higher = faster)', font: { size: 10 } },
+              ticks: { callback: val => formatPace(val) },
+              grid: { color: '#e2e8f0' }
+            },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    document.getElementById('compLogAttemptBtn').addEventListener('click', () => {
+      const rt = selectedRouteId ? getRouteById(selectedRouteId) : null;
+      if (!rt) return;
+      openLogModal({
+        distance: rt.distance,
+        routeId: rt.id,
+        notes: rt.name
+      });
+    });
+
+    document.getElementById('compDeleteRouteBtn').addEventListener('click', () => {
+      if (!selectedRouteId) return;
+      state.routes = state.routes.filter(r => r.id !== selectedRouteId);
+      state.runs.forEach(r => { if (r.routeId === selectedRouteId) r.routeId = ''; });
+      selectedRouteId = state.routes.length > 0 ? state.routes[0].id : null;
+      if (savedRoutePolyline && routeMap) {
+        routeMap.removeLayer(savedRoutePolyline);
+        savedRoutePolyline = null;
+      }
+      saveState();
+      renderRoutesTab();
+      showToast('Route deleted');
+    });
+
+    // ==================== SMART ROUTE SUGGESTER ====================
+    let suggestStartCoords = DEFAULT_CENTER.slice();
+    let suggestStartLabel = 'Prior Lake, MN';
+    let isPinStartMode = false;
+    let suggestStartMarker = null;
+    let suggestedPolyline = null;
+    let suggestedRoutes = [];
+    let selectedSuggestedIdx = -1;
+
+    function offsetLatLng(origin, distMiles, bearingDeg) {
+      const R = 3958.7613;
+      const brng = (bearingDeg * Math.PI) / 180;
+      const lat1 = (origin[0] * Math.PI) / 180;
+      const lon1 = (origin[1] * Math.PI) / 180;
+      const dDivR = distMiles / R;
+      const lat2 = Math.asin(
+        Math.sin(lat1) * Math.cos(dDivR) + Math.cos(lat1) * Math.sin(dDivR) * Math.cos(brng)
+      );
+      const lon2 = lon1 + Math.atan2(
+        Math.sin(brng) * Math.sin(dDivR) * Math.cos(lat1),
+        Math.cos(dDivR) - Math.sin(lat1) * Math.sin(lat2)
+      );
+      return [Number(((lat2 * 180) / Math.PI).toFixed(6)), Number(((lon2 * 180) / Math.PI).toFixed(6))];
+    }
+
+    function setSuggestStart(coords, label) {
+      initRouteMapIfNeeded();
+      suggestStartCoords = coords.slice();
+      suggestStartLabel = label;
+      document.getElementById('suggestStartSummary').textContent =
+        `Start: ${label} (${coords[0].toFixed(4)}, ${coords[1].toFixed(4)})`;
+      if (routeMap) {
+        if (suggestStartMarker) routeMap.removeLayer(suggestStartMarker);
+        suggestStartMarker = L.circleMarker(coords, {
+          radius: 8, fillColor: '#4f46e5', color: '#ffffff', weight: 3, fillOpacity: 1
+        }).addTo(routeMap).bindTooltip('Route Start', { direction: 'top' });
+        routeMap.panTo(coords);
+      }
+    }
+
+    async function fetchOsrmRoute(waypointsLatLng) {
+      const coordStr = waypointsLatLng.map(p => `${p[1]},${p[0]}`).join(';');
+      const profiles = ['foot', 'driving'];
+      for (const profile of profiles) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5500);
+          const url = `https://router.project-osrm.org/route/v1/${profile}/${coordStr}?overview=full&geometries=geojson`;
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data && data.code === 'Ok' && data.routes && data.routes.length > 0) {
+            const rt = data.routes[0];
+            const pts = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+            const distMi = rt.distance / 1609.344;
+            if (pts.length >= 2 && distMi > 0.1) {
+              return { points: pts, distance: distMi, snapped: true };
+            }
+          }
+        } catch (err) {
+          // Try next profile or fallback
+        }
+      }
+      return null;
+    }
+
+    function buildWaypointsForShape(origin, radiusMi, bearingDeg, shape) {
+      if (shape === 'outback') {
+        const turnPt = offsetLatLng(origin, radiusMi, bearingDeg);
+        return [origin, turnPt, origin];
+      }
+      // Scenic 3-point loop radiating in bearingDeg direction
+      const p1 = offsetLatLng(origin, radiusMi, bearingDeg - 28);
+      const p2 = offsetLatLng(origin, radiusMi * 1.15, bearingDeg + 5);
+      const p3 = offsetLatLng(origin, radiusMi * 0.92, bearingDeg + 42);
+      return [origin, p1, p2, p3, origin];
+    }
+
+    async function buildSuggestedRouteOption(origin, targetMiles, bearingDeg, dirLabel, shape) {
+      // Initial radius heuristic: roads are ~1.25x straight-line distance
+      let radius = shape === 'outback' ? (targetMiles / 2) * 0.78 : (targetMiles / 3.45) * 0.78;
+      let waypoints = buildWaypointsForShape(origin, radius, bearingDeg, shape);
+      let result = await fetchOsrmRoute(waypoints);
+
+      // One-pass calibration if distance deviates >15% from target
+      if (result && result.distance > 0.2) {
+        const ratio = targetMiles / result.distance;
+        if (ratio < 0.85 || ratio > 1.15) {
+          const calibratedRadius = radius * Math.max(0.45, Math.min(2.1, ratio));
+          const calWaypoints = buildWaypointsForShape(origin, calibratedRadius, bearingDeg, shape);
+          const calResult = await fetchOsrmRoute(calWaypoints);
+          if (calResult && Math.abs(calResult.distance - targetMiles) < Math.abs(result.distance - targetMiles)) {
+            result = calResult;
+          }
+        }
+      }
+
+      // Graceful geometric fallback if routing service is unavailable
+      if (!result) {
+        const fallbackRadius = shape === 'outback' ? targetMiles / 2 : targetMiles / 3.25;
+        const fbPts = buildWaypointsForShape(origin, fallbackRadius, bearingDeg, shape);
+        result = {
+          points: fbPts,
+          distance: totalPathMiles(fbPts),
+          snapped: false
+        };
+      }
+
+      return {
+        id: `suggest_${Date.now()}_${bearingDeg}`,
+        name: `${dirLabel} ${shape === 'outback' ? 'Out & Back' : 'Loop'}`,
+        direction: dirLabel,
+        shape: shape === 'outback' ? 'Out & Back' : 'Loop',
+        distance: Number(result.distance.toFixed(2)),
+        points: result.points,
+        snapped: result.snapped
+      };
+    }
+
+    function previewSuggestedRoute(idx) {
+      initRouteMapIfNeeded();
+      selectedSuggestedIdx = idx;
+      const rt = suggestedRoutes[idx];
+      if (!rt || !routeMap) return;
+
+      if (suggestedPolyline) {
+        routeMap.removeLayer(suggestedPolyline);
+        suggestedPolyline = null;
+      }
+      suggestedPolyline = L.polyline(rt.points, {
+        color: '#4f46e5',
+        weight: 5,
+        opacity: 0.9
+      }).addTo(routeMap);
+      routeMap.fitBounds(suggestedPolyline.getBounds(), { padding: [36, 36] });
+
+      if (suggestStartMarker) routeMap.removeLayer(suggestStartMarker);
+      suggestStartMarker = L.circleMarker(rt.points[0], {
+        radius: 8, fillColor: '#4f46e5', color: '#ffffff', weight: 3, fillOpacity: 1
+      }).addTo(routeMap).bindTooltip('Start / Finish', { direction: 'top' });
+
+      renderSuggestedRouteCards();
+    }
+
+    function getEstimatedPaceMinPerMi() {
+      let totalD = 0, totalT = 0;
+      state.runs.forEach(r => {
+        if (r.distance > 0 && r.duration > 0) {
+          totalD += r.distance;
+          totalT += r.duration;
+        }
+      });
+      return totalD > 0 ? totalT / totalD : 8.5;
+    }
+
+    function renderSuggestedRouteCards() {
+      const grid = document.getElementById('suggestedRoutesGrid');
+      if (suggestedRoutes.length === 0) {
+        grid.classList.add('hidden');
+        return;
+      }
+      grid.classList.remove('hidden');
+      const estPace = getEstimatedPaceMinPerMi();
+
+      grid.innerHTML = suggestedRoutes.map((rt, idx) => {
+        const isActive = idx === selectedSuggestedIdx;
+        const estTimeSec = Math.round(rt.distance * estPace * 60);
+        return `
+          <div data-preview-suggest="${idx}" class="cursor-pointer rounded-xl border p-3.5 transition flex flex-col justify-between gap-3 ${isActive ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-indigo-300 bg-slate-50/40'}">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-slate-900">${rt.name}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${rt.snapped ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${rt.snapped ? 'Streets' : 'Est. Path'}</span>
+              </div>
+              <div class="mt-1.5 flex items-baseline gap-2">
+                <span class="text-xl font-extrabold text-indigo-700">${rt.distance.toFixed(2)} mi</span>
+                <span class="text-xs font-medium text-slate-500">~${formatHMS(estTimeSec)}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button data-save-suggest="${idx}" class="flex-1 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold py-1.5 px-2.5 rounded-lg transition">
+                Save Route
+              </button>
+              <button data-run-suggest="${idx}" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-1.5 px-2.5 rounded-lg transition">
+                Run This
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-preview-suggest]').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          previewSuggestedRoute(Number(card.dataset.previewSuggest));
+        });
+      });
+
+      grid.querySelectorAll('[data-save-suggest]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const rt = suggestedRoutes[Number(btn.dataset.saveSuggest)];
+          if (!rt) return;
+          const saved = {
+            id: 'route_' + Date.now(),
+            name: `${rt.name} (${suggestStartLabel})`,
+            distance: rt.distance,
+            points: rt.points.slice(),
+            createdAt: getTodayISO()
+          };
+          state.routes.push(saved);
+          selectedRouteId = saved.id;
+          saveState();
+          if (suggestedPolyline && routeMap) {
+            routeMap.removeLayer(suggestedPolyline);
+            suggestedPolyline = null;
+          }
+          showSavedRouteOnMap(saved);
+          renderRoutesTab();
+          showToast(`Saved "${saved.name}" to your routes!`);
+        });
+      });
+
+      grid.querySelectorAll('[data-run-suggest]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const rt = suggestedRoutes[Number(btn.dataset.runSuggest)];
+          if (!rt) return;
+          // Save if not already saved, select it, and ready it on map
+          const saved = {
+            id: 'route_' + Date.now(),
+            name: `${rt.name} (${suggestStartLabel})`,
+            distance: rt.distance,
+            points: rt.points.slice(),
+            createdAt: getTodayISO()
+          };
+          state.routes.push(saved);
+          selectedRouteId = saved.id;
+          saveState();
+          if (suggestedPolyline && routeMap) {
+            routeMap.removeLayer(suggestedPolyline);
+            suggestedPolyline = null;
+          }
+          showSavedRouteOnMap(saved);
+          renderRoutesTab();
+          document.getElementById('mapStatusText').textContent = `Loaded "${saved.name}" — tap Start GPS Run or Simulate Run to begin!`;
+          showToast(`Loaded "${saved.name}" — ready to run!`);
+        });
+      });
+    }
+
+    // Distance pills
+    document.querySelectorAll('.suggest-mi-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.suggest-mi-pill').forEach(b => {
+          b.className = 'suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100 transition';
+        });
+        btn.className = 'suggest-mi-pill px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-emerald-600 bg-emerald-50 text-emerald-800 transition';
+        document.getElementById('suggestMilesInput').value = btn.dataset.suggestMi;
+      });
+    });
+
+    // Use My GPS for suggestions
+    document.getElementById('suggestUseGpsBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      if (!navigator.geolocation) {
+        showToast('GPS unavailable here — use "Pin Start on Map" to choose your location.');
+        return;
+      }
+      document.getElementById('suggestStatusNote').textContent = 'Locating you...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setSuggestStart([pos.coords.latitude, pos.coords.longitude], 'Current GPS Location');
+          document.getElementById('suggestStatusNote').textContent = 'GPS location locked';
+          showToast('Start set to your current location!');
+        },
+        () => {
+          document.getElementById('suggestStatusNote').textContent = 'Using map center (GPS blocked)';
+          showToast('GPS permission unavailable — click "Pin Start on Map" to pick any spot.');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+
+    // Pin Start on Map toggle
+    document.getElementById('suggestPinStartBtn').addEventListener('click', () => {
+      initRouteMapIfNeeded();
+      isPinStartMode = !isPinStartMode;
+      const btn = document.getElementById('suggestPinStartBtn');
+      const lbl = document.getElementById('suggestPinStartLabel');
+      if (isPinStartMode) {
+        isDrawMode = false;
+        document.getElementById('drawRouteLabel').textContent = 'Draw Route';
+        lbl.textContent = 'Click Map Now...';
+        btn.classList.add('bg-indigo-100', 'text-indigo-800');
+        document.getElementById('mapStatusText').textContent = 'Click anywhere on the map to set your starting location.';
+      } else {
+        lbl.textContent = 'Pin Start on Map';
+        btn.classList.remove('bg-indigo-100', 'text-indigo-800');
+      }
+    });
+
+    // Generate 3 Suggested Routes
+    document.getElementById('generateSuggestionsBtn').addEventListener('click', async () => {
+      initRouteMapIfNeeded();
+      const targetMiles = Math.max(0.5, Math.min(30, Number(document.getElementById('suggestMilesInput').value) || 5));
+      const shape = document.getElementById('suggestShapeSelect').value;
+      const btn = document.getElementById('generateSuggestionsBtn');
+      const lbl = document.getElementById('generateSuggestionsLabel');
+      const note = document.getElementById('suggestStatusNote');
+
+      btn.disabled = true;
+      lbl.textContent = 'Routing...';
+      note.textContent = `Finding 3 ${targetMiles} mi ${shape === 'outback' ? 'out-and-back' : 'loop'} routes...`;
+
+      const directions = [
+        { deg: 35, label: 'Northeast' },
+        { deg: 155, label: 'Southeast' },
+        { deg: 275, label: 'West' }
+      ];
+
+      const results = await Promise.all(
+        directions.map(d => buildSuggestedRouteOption(suggestStartCoords, targetMiles, d.deg, d.label, shape))
+      );
+
+      suggestedRoutes = results;
+      btn.disabled = false;
+      lbl.textContent = 'Suggest Routes';
+
+      const anySnapped = results.some(r => r.snapped);
+      note.textContent = anySnapped
+        ? `Generated 3 road-snapped routes near ${suggestStartLabel}`
+        : `Generated 3 estimated routes (street routing offline)`;
+
+      previewSuggestedRoute(0);
+      showToast(`Found 3 routes around ${targetMiles} miles!`);
+    });
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      lucide.createIcons();
+      renderDashboard();
+      updatePaceCalculator();
+      buildTrainingPlan();
+    });
+  </script>
+</body>
+</html>
